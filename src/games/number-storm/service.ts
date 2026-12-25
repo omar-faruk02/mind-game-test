@@ -323,8 +323,9 @@ export async function hostAdvanceFromDealing(
       : cfg.features.prediction
         ? 'predict'
         : 'round_intro';
-  const endsAt =
-    nextPhase === 'pass'
+  const endsAt = !cfg.features.timersEnabled
+    ? null
+    : nextPhase === 'pass'
       ? makeEndsAt(cfg.timers.passSec, serverOffsetMs)
       : nextPhase === 'power_pick'
         ? makeEndsAt(cfg.timers.powerPickSec, serverOffsetMs)
@@ -387,8 +388,9 @@ export async function hostResolvePassPhase(
     : cfg.features.prediction
       ? 'predict'
       : 'round_intro';
-  const endsAt =
-    nextPhase === 'power_pick'
+  const endsAt = !cfg.features.timersEnabled
+    ? null
+    : nextPhase === 'power_pick'
       ? makeEndsAt(cfg.timers.powerPickSec, serverOffsetMs)
       : nextPhase === 'predict'
         ? makeEndsAt(cfg.timers.predictionSec, serverOffsetMs)
@@ -434,7 +436,9 @@ export async function hostResolvePowerPick(
 
   const nextPhase: NsPhase = cfg.features.prediction ? 'predict' : 'round_intro';
   const endsAt =
-    nextPhase === 'predict' ? makeEndsAt(cfg.timers.predictionSec, serverOffsetMs) : null;
+    cfg.features.timersEnabled && nextPhase === 'predict'
+      ? makeEndsAt(cfg.timers.predictionSec, serverOffsetMs)
+      : null;
 
   await runTransaction(db, async (tx) => {
     const sRef = doc(db, 'rooms', code, 'nsState', 'main');
@@ -506,7 +510,9 @@ export async function hostStartRoundPlay(
   await updateDoc(doc(db, 'rooms', code, 'nsState', 'main'), {
     phase: 'play',
     roundNumber,
-    phaseEndsAt: makeEndsAt(NUMBER_STORM_CONFIG.timers.roundPlaySec, serverOffsetMs),
+    phaseEndsAt: NUMBER_STORM_CONFIG.features.timersEnabled
+      ? makeEndsAt(NUMBER_STORM_CONFIG.timers.roundPlaySec, serverOffsetMs)
+      : null,
     lockedUids: [],
     updatedAt: serverTimestamp(),
   });
@@ -640,7 +646,9 @@ export async function hostResolveRoundPlay(
       steals: nextSteals,
       lastOutcome: outcome,
       phase: 'reveal',
-      phaseEndsAt: makeEndsAt(NUMBER_STORM_CONFIG.timers.revealSec + 1, serverOffsetMs),
+      phaseEndsAt: NUMBER_STORM_CONFIG.features.timersEnabled
+        ? makeEndsAt(NUMBER_STORM_CONFIG.timers.revealSec + 1, serverOffsetMs)
+        : null,
       resolvedStepKey: stepKey,
       lockedUids: [],
       updatedAt: serverTimestamp(),

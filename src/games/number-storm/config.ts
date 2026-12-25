@@ -10,6 +10,7 @@ export interface NumberStormFeatures {
   boostPower: boolean;
   stealPower: boolean;
   reactions: boolean;
+  timersEnabled: boolean;
   soundEffects: boolean;
   haptics: boolean;
   confetti: boolean;
@@ -78,6 +79,7 @@ export const NUMBER_STORM_CONFIG: NumberStormConfig = {
     boostPower: true,
     stealPower: true,
     reactions: true,
+    timersEnabled: false,
     soundEffects: true,
     haptics: true,
     confetti: true,

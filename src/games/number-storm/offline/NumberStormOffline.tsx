@@ -460,13 +460,15 @@ export function NumberStormOffline({
     const nextPlayer = players[(turnIndex + 1) % players.length];
     return (
       <div className="flex-1 flex flex-col justify-between gap-3 animate-screen-in pb-3">
-        <TimerBar
-          durationSec={cfg.timers.passSec}
-          running
-          resetKey={`pass_${currentPlayer.id}`}
-          onTickLastFive={() => playNsSound('tick', muted)}
-          onExpire={() => commitPassTurn(selectedCards)}
-        />
+        {cfg.features.timersEnabled && (
+          <TimerBar
+            durationSec={cfg.timers.passSec}
+            running
+            resetKey={`pass_${currentPlayer.id}`}
+            onTickLastFive={() => playNsSound('tick', muted)}
+            onExpire={() => commitPassTurn(selectedCards)}
+          />
+        )}
         <div className="text-center">
           <h3 className="text-xl font-bold text-white">
             {toBnNum(cfg.passCardCount)}টা কার্ড <span className="text-[#F59E0B]">{nextPlayer.name}</span>-কে দাও
@@ -509,13 +511,15 @@ export function NumberStormOffline({
     const received = currentPlayer.receivedIn ?? [];
     return (
       <div className="flex-1 flex flex-col gap-3 animate-screen-in pb-3">
-        <TimerBar
-          durationSec={cfg.timers.powerPickSec}
-          running
-          resetKey={`pwr_${currentPlayer.id}`}
-          onTickLastFive={() => playNsSound('tick', muted)}
-          onExpire={() => commitPowerTurn(pickedPowerDraft)}
-        />
+        {cfg.features.timersEnabled && (
+          <TimerBar
+            durationSec={cfg.timers.powerPickSec}
+            running
+            resetKey={`pwr_${currentPlayer.id}`}
+            onTickLastFive={() => playNsSound('tick', muted)}
+            onExpire={() => commitPowerTurn(pickedPowerDraft)}
+          />
+        )}
 
         {received.length > 0 && !seenReceivedHint && (
           <div className="bg-[#22C55E]/10 border border-[#22C55E]/35 rounded-2xl p-3 flex items-center justify-between gap-2">
@@ -595,13 +599,15 @@ export function NumberStormOffline({
   if (phase === 'predict') {
     return (
       <div className="flex-1 flex flex-col gap-4 animate-screen-in pb-3">
-        <TimerBar
-          durationSec={cfg.timers.predictionSec}
-          running
-          resetKey={`pred_${currentPlayer.id}`}
-          onTickLastFive={() => playNsSound('tick', muted)}
-          onExpire={() => commitPredictionTurn(predictionDraft ?? Math.floor(Math.random() * 5))}
-        />
+        {cfg.features.timersEnabled && (
+          <TimerBar
+            durationSec={cfg.timers.predictionSec}
+            running
+            resetKey={`pred_${currentPlayer.id}`}
+            onTickLastFive={() => playNsSound('tick', muted)}
+            onExpire={() => commitPredictionTurn(predictionDraft ?? Math.floor(Math.random() * 5))}
+          />
+        )}
 
         <div className="text-center">
           <h3 className="text-xl font-bold text-white">
@@ -658,13 +664,15 @@ export function NumberStormOffline({
 
   return (
     <div className="flex-1 flex flex-col justify-between gap-2 animate-screen-in pb-2">
-      <TimerBar
-        durationSec={cfg.timers.roundPlaySec}
-        running
-        resetKey={`play_${roundNumber}_${currentPlayer.id}`}
-        onTickLastFive={() => playNsSound('tick', muted)}
-        onExpire={() => commitCardPlay(selectedPlayCard ?? pickRandomCard(currentPlayer.hand), true)}
-      />
+      {cfg.features.timersEnabled && (
+        <TimerBar
+          durationSec={cfg.timers.roundPlaySec}
+          running
+          resetKey={`play_${roundNumber}_${currentPlayer.id}`}
+          onTickLastFive={() => playNsSound('tick', muted)}
+          onExpire={() => commitCardPlay(selectedPlayCard ?? pickRandomCard(currentPlayer.hand), true)}
+        />
+      )}
 
       <GameTable
         players={players.map((p) => ({

@@ -475,16 +475,18 @@ export function NumberStormOnline({
 
     return (
       <div className="flex-1 flex flex-col justify-between gap-3 animate-screen-in pb-3">
-        <ServerTimerBar
-          endsAtMs={endsAtMs}
-          totalSec={cfg.timers.passSec}
-          serverOffsetMs={serverOffsetMs}
-          onTickLastFive={() => playNsSound('tick', muted)}
-          onExpire={() => {
-            if (!isLocked) submitPass(selectedCards);
-            if (isHost) window.setTimeout(resolveCurrentStep, 700);
-          }}
-        />
+        {cfg.features.timersEnabled && (
+          <ServerTimerBar
+            endsAtMs={endsAtMs}
+            totalSec={cfg.timers.passSec}
+            serverOffsetMs={serverOffsetMs}
+            onTickLastFive={() => playNsSound('tick', muted)}
+            onExpire={() => {
+              if (!isLocked) submitPass(selectedCards);
+              if (isHost) window.setTimeout(resolveCurrentStep, 700);
+            }}
+          />
+        )}
         <div className="text-center">
           <h3 className="text-xl font-bold text-white">
             {toBnNum(cfg.passCardCount)}টা কার্ড <span className="text-[#F59E0B]">{nextName}</span>-কে দাও
@@ -535,16 +537,18 @@ export function NumberStormOnline({
     const received = myHand?.receivedIn ?? [];
     return (
       <div className="flex-1 flex flex-col gap-3 animate-screen-in pb-3">
-        <ServerTimerBar
-          endsAtMs={endsAtMs}
-          totalSec={cfg.timers.powerPickSec}
-          serverOffsetMs={serverOffsetMs}
-          onTickLastFive={() => playNsSound('tick', muted)}
-          onExpire={() => {
-            if (!isLocked) submitPowers(powerPickDraft);
-            if (isHost) window.setTimeout(resolveCurrentStep, 700);
-          }}
-        />
+        {cfg.features.timersEnabled && (
+          <ServerTimerBar
+            endsAtMs={endsAtMs}
+            totalSec={cfg.timers.powerPickSec}
+            serverOffsetMs={serverOffsetMs}
+            onTickLastFive={() => playNsSound('tick', muted)}
+            onExpire={() => {
+              if (!isLocked) submitPowers(powerPickDraft);
+              if (isHost) window.setTimeout(resolveCurrentStep, 700);
+            }}
+          />
+        )}
         {received.length > 0 && seenReceivedRound !== nsState.gameRound && (
           <div className="bg-[#22C55E]/10 border border-[#22C55E]/35 rounded-2xl p-3 flex items-center justify-between gap-2">
             <div className="text-xs text-[#86EFAC]">
@@ -628,16 +632,18 @@ export function NumberStormOnline({
   if (nsState.phase === 'predict') {
     return (
       <div className="flex-1 flex flex-col gap-3 animate-screen-in pb-3">
-        <ServerTimerBar
-          endsAtMs={endsAtMs}
-          totalSec={cfg.timers.predictionSec}
-          serverOffsetMs={serverOffsetMs}
-          onTickLastFive={() => playNsSound('tick', muted)}
-          onExpire={() => {
-            if (!isLocked) submitPredict(predictionDraft ?? Math.floor(Math.random() * 5));
-            if (isHost) window.setTimeout(resolveCurrentStep, 700);
-          }}
-        />
+        {cfg.features.timersEnabled && (
+          <ServerTimerBar
+            endsAtMs={endsAtMs}
+            totalSec={cfg.timers.predictionSec}
+            serverOffsetMs={serverOffsetMs}
+            onTickLastFive={() => playNsSound('tick', muted)}
+            onExpire={() => {
+              if (!isLocked) submitPredict(predictionDraft ?? Math.floor(Math.random() * 5));
+              if (isHost) window.setTimeout(resolveCurrentStep, 700);
+            }}
+          />
+        )}
         <div className="text-center">
           <h3 className="text-xl font-bold text-white">কয়টা দান জিতবে?</h3>
           <p className="text-xs text-slate-400 mt-0.5">
@@ -737,16 +743,18 @@ export function NumberStormOnline({
 
   return (
     <div className="flex-1 flex flex-col justify-between gap-2 animate-screen-in pb-2">
-      <ServerTimerBar
-        endsAtMs={endsAtMs}
-        totalSec={cfg.timers.roundPlaySec}
-        serverOffsetMs={serverOffsetMs}
-        onTickLastFive={() => playNsSound('tick', muted)}
-        onExpire={() => {
-          if (!isLocked) submitPlay(selectedPlayCard ?? pickRandomCard(handCards), true);
-          if (isHost) window.setTimeout(resolveCurrentStep, 700);
-        }}
-      />
+      {cfg.features.timersEnabled && (
+        <ServerTimerBar
+          endsAtMs={endsAtMs}
+          totalSec={cfg.timers.roundPlaySec}
+          serverOffsetMs={serverOffsetMs}
+          onTickLastFive={() => playNsSound('tick', muted)}
+          onExpire={() => {
+            if (!isLocked) submitPlay(selectedPlayCard ?? pickRandomCard(handCards), true);
+            if (isHost) window.setTimeout(resolveCurrentStep, 700);
+          }}
+        />
+      )}
 
       <GameTable
         players={tablePlayers}
