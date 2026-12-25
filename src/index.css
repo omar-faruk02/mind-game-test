@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Hind Siliguri", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-canvas: #111827;
+  --color-card: #1F2937;
+  --color-accent: #8B5CF6;
+  --color-truth: #22C55E;
+  --color-bluff: #EF4444;
+  --color-timer: #F59E0B;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: "Hind Siliguri", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    background-color: #111827;
+    color: #F3F4F6;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-select {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes card-flip-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) rotateX(8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotateX(0deg);
+  }
+}
+
+@keyframes timer-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.65;
+  }
+}
+
+@keyframes shake-soft {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+.animate-screen-in {
+  animation: screen-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-pop-in {
+  animation: pop-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-card-reveal {
+  animation: card-flip-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-timer-urgent {
+  animation: timer-pulse 700ms ease-in-out infinite;
+}
+
+.animate-shake {
+  animation: shake-soft 280ms ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-screen-in,
+  .animate-pop-in,
+  .animate-card-reveal,
+  .animate-timer-urgent,
+  .animate-shake {
+    animation: none;
+  }
+}

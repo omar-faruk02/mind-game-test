@@ -1,0 +1,338 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Room",
+      "description": "Shared real-time game room state for MindTrap Duel",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$",
+          "description": "6-character uppercase alphanumeric room code"
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the current host player"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["online"],
+          "description": "Game mode"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["lobby", "playing", "finished"],
+          "description": "Overall room status"
+        },
+        "gameRound": {
+          "type": "number",
+          "description": "Increments on rematch or overdrive loop so old round docs stay isolated"
+        },
+        "level": {
+          "type": "number",
+          "description": "Current level 1 through 5"
+        },
+        "step": {
+          "type": "number",
+          "description": "Current step or question index within the level"
+        },
+        "phase": {
+          "type": "string",
+          "enum": [
+            "lobby",
+            "level_intro",
+            "power_pick",
+            "secret",
+            "vote",
+            "reveal",
+            "leaderboard",
+            "final"
+          ],
+          "description": "Current synchronized phase"
+        },
+        "phaseEndsAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-anchored timestamp when the current phase timer ends (or null)"
+        },
+        "roundSeed": {
+          "type": "number",
+          "description": "Deterministic integer seed for selecting non-repeating content"
+        },
+        "overdrive": {
+          "type": "boolean",
+          "description": "Whether timers run 20% faster"
+        },
+        "playerCount": {
+          "type": "number",
+          "description": "Current number of joined players (1-5)"
+        },
+        "playerNames": {
+          "type": "array",
+          "description": "Bounded list (max 5) of lowercase normalized player names for duplicate prevention"
+        },
+        "scoredStepKey": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Idempotency key preventing double-scoring the same step"
+        },
+        "l2QuestionIds": {
+          "type": "array",
+          "description": "Up to 3 L2 question IDs for the current game round"
+        },
+        "l3TargetIds": {
+          "type": "array",
+          "description": "Up to 3 L1 writer UIDs chosen for L3 Receipt Memory"
+        },
+        "l4WordSetId": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Selected L4 word set ID"
+        },
+        "l5CardIds": {
+          "type": "array",
+          "description": "Up to 6 L5 card IDs"
+        },
+        "l5InvertIndices": {
+          "type": "array",
+          "description": "Indices of inverted L5 cards"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "code",
+        "hostUid",
+        "mode",
+        "status",
+        "gameRound",
+        "level",
+        "step",
+        "phase",
+        "roundSeed",
+        "overdrive",
+        "playerCount",
+        "scoredStepKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomPlayer": {
+      "title": "RoomPlayer",
+      "description": "A player seat inside an online room",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 18
+        },
+        "score": {
+          "type": "number"
+        },
+        "streak": {
+          "type": "number"
+        },
+        "totalFooled": {
+          "type": "number"
+        },
+        "totalCorrectVotes": {
+          "type": "number"
+        },
+        "lastDelta": {
+          "type": "number"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "powerCard": {
+          "type": "string",
+          "enum": ["none", "shield", "reverse"]
+        },
+        "powerCardUsed": {
+          "type": "boolean"
+        },
+        "joinedFromLevel": {
+          "type": "number"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastSeen": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "score",
+        "streak",
+        "totalFooled",
+        "totalCorrectVotes",
+        "lastDelta",
+        "locked",
+        "powerCard",
+        "powerCardUsed",
+        "joinedFromLevel",
+        "isActive",
+        "joinedAt",
+        "lastSeen"
+      ]
+    },
+    "PlayerSecret": {
+      "title": "PlayerSecret",
+      "description": "Private secret order/prompt or word readable only by owner until reveal",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameRound": {
+          "type": "number"
+        },
+        "level": {
+          "type": "number"
+        },
+        "l1PromptId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "l1PromptText": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "l1Order": {
+          "type": "string",
+          "enum": ["none", "truth", "bluff"]
+        },
+        "l4SecretWord": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "gameRound", "level", "updatedAt"]
+    },
+    "PlayerSubmission": {
+      "title": "PlayerSubmission",
+      "description": "Player action submission (line, hint, vote, or quiz answer)",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameRound": {
+          "type": "number"
+        },
+        "level": {
+          "type": "number"
+        },
+        "step": {
+          "type": "number"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "l1_line",
+            "l1_vote",
+            "l2_ans",
+            "l3_ans",
+            "l4_hint",
+            "l4_guess",
+            "l5_ans"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "choiceIndex": {
+          "type": "number"
+        },
+        "choiceBool": {
+          "type": "boolean"
+        },
+        "hasChoiceBool": {
+          "type": "boolean"
+        },
+        "skipped": {
+          "type": "boolean"
+        },
+        "votesMap": {
+          "type": "object"
+        },
+        "usedPowerCard": {
+          "type": "string",
+          "enum": ["none", "shield", "reverse"]
+        },
+        "powerTargetUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "gameRound",
+        "level",
+        "step",
+        "kind",
+        "skipped",
+        "usedPowerCard",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{code}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "MindTrap Duel online game room documents"
+    },
+    "/rooms/{code}/players/{uid}": {
+      "schema": { "$ref": "#/entities/RoomPlayer" },
+      "description": "Players seated in the room (max 5)"
+    },
+    "/rooms/{code}/secrets/{secretId}": {
+      "schema": { "$ref": "#/entities/PlayerSecret" },
+      "description": "Private secrets per player/level/round; owner-only until room phase allows reveal"
+    },
+    "/rooms/{code}/submissions/{subId}": {
+      "schema": { "$ref": "#/entities/PlayerSubmission" },
+      "description": "Player lines, hints, votes, and quiz answers; protected until vote/reveal"
+    }
+  }
+}

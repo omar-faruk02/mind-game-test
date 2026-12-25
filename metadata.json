@@ -1,0 +1,6 @@
+{
+  "name": "MindTrap Duel",
+  "description": "বন্ধুদের সাথে খেলার ফাস্ট সোশ্যাল ব্ল্যাফ পার্টি গেম — সত্যি বলো, নাকি চাপা মারো!",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

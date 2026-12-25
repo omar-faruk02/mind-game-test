@@ -1,0 +1,379 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isRoomCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isRoomMember(code) {
+      return isSignedIn() && exists(/databases/$(database)/documents/rooms/$(code)/players/$(request.auth.uid));
+    }
+
+    function getRoomData(code) {
+      return get(/databases/$(database)/documents/rooms/$(code)).data;
+    }
+
+    function isRevealPhase(phase) {
+      return phase in ['reveal', 'leaderboard', 'final'];
+    }
+
+    function isValidBoundedStringList(arr, maxSize) {
+      return arr is list && arr.size() <= maxSize && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidBoundedIntList(arr, maxSize) {
+      return arr is list && arr.size() <= maxSize && (arr.size() == 0 || arr[0] is int);
+    }
+
+    // --- Entity Validation Blueprints (called on BOTH create and update) ---
+    function isValidRoom(data, code) {
+      return data.keys().hasAll([
+          'code', 'hostUid', 'mode', 'status', 'gameRound', 'level', 'step',
+          'phase', 'roundSeed', 'overdrive', 'playerCount', 'playerNames',
+          'scoredStepKey', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'hostUid', 'mode', 'status', 'gameRound', 'level', 'step',
+          'phase', 'phaseEndsAt', 'roundSeed', 'overdrive', 'playerCount',
+          'playerNames', 'scoredStepKey', 'l2QuestionIds', 'l3TargetIds',
+          'l4WordSetId', 'l5CardIds', 'l5InvertIndices', 'createdAt', 'updatedAt'
+        ])
+        && data.code == code
+        && isValidId(data.hostUid)
+        && data.mode == 'online'
+        && data.status in ['lobby', 'playing', 'finished']
+        && data.gameRound is int && data.gameRound >= 1 && data.gameRound <= 500
+        && data.level is int && data.level >= 1 && data.level <= 5
+        && data.step is int && data.step >= 0 && data.step <= 10
+        && data.phase in ['lobby', 'level_intro', 'power_pick', 'secret', 'vote', 'reveal', 'leaderboard', 'final']
+        && (!('phaseEndsAt' in data) || data.phaseEndsAt == null || data.phaseEndsAt is timestamp)
+        && data.roundSeed is int
+        && data.overdrive is bool
+        && data.playerCount is int && data.playerCount >= 0 && data.playerCount <= 5
+        && isValidBoundedStringList(data.playerNames, 5)
+        && data.playerNames.size() == data.playerCount
+        && isStringBounded(data.scoredStepKey, 0, 80)
+        && (!('l2QuestionIds' in data) || isValidBoundedStringList(data.l2QuestionIds, 3))
+        && (!('l3TargetIds' in data) || isValidBoundedStringList(data.l3TargetIds, 3))
+        && (!('l4WordSetId' in data) || isStringBounded(data.l4WordSetId, 0, 32))
+        && (!('l5CardIds' in data) || isValidBoundedStringList(data.l5CardIds, 6))
+        && (!('l5InvertIndices' in data) || isValidBoundedIntList(data.l5InvertIndices, 6))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoomPlayer(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'name', 'score', 'streak', 'totalFooled', 'totalCorrectVotes',
+          'lastDelta', 'locked', 'powerCard', 'powerCardUsed',
+          'joinedFromLevel', 'isActive', 'joinedAt', 'lastSeen'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'score', 'streak', 'totalFooled', 'totalCorrectVotes',
+          'lastDelta', 'locked', 'powerCard', 'powerCardUsed',
+          'joinedFromLevel', 'isActive', 'joinedAt', 'lastSeen'
+        ])
+        && data.uid == uid
+        && isStringBounded(data.name, 1, 18)
+        && data.score is int && data.score >= 0 && data.score <= 1000000
+        && data.streak is int && data.streak >= 0 && data.streak <= 500
+        && data.totalFooled is int && data.totalFooled >= 0 && data.totalFooled <= 5000
+        && data.totalCorrectVotes is int && data.totalCorrectVotes >= 0 && data.totalCorrectVotes <= 5000
+        && data.lastDelta is int && data.lastDelta >= -500 && data.lastDelta <= 5000
+        && data.locked is bool
+        && data.powerCard in ['none', 'shield', 'reverse']
+        && data.powerCardUsed is bool
+        && data.joinedFromLevel is int && data.joinedFromLevel >= 1 && data.joinedFromLevel <= 6
+        && data.isActive is bool
+        && data.joinedAt is timestamp
+        && data.lastSeen is timestamp;
+    }
+
+    function isValidPlayerSecret(data) {
+      return data.keys().hasAll(['uid', 'gameRound', 'level', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'gameRound', 'level', 'l1PromptId', 'l1PromptText',
+          'l1Order', 'l4SecretWord', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.gameRound is int && data.gameRound >= 1 && data.gameRound <= 500
+        && data.level is int && data.level in [1, 4]
+        && (!('l1PromptId' in data) || isStringBounded(data.l1PromptId, 0, 32))
+        && (!('l1PromptText' in data) || isStringBounded(data.l1PromptText, 0, 140))
+        && (!('l1Order' in data) || data.l1Order in ['none', 'truth', 'bluff'])
+        && (!('l4SecretWord' in data) || isStringBounded(data.l4SecretWord, 0, 40))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'gameRound', 'level', 'step', 'kind',
+          'skipped', 'usedPowerCard', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'gameRound', 'level', 'step', 'kind',
+          'text', 'choiceIndex', 'choiceBool', 'hasChoiceBool',
+          'skipped', 'votesMap', 'usedPowerCard', 'powerTargetUid', 'createdAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.gameRound is int && data.gameRound >= 1 && data.gameRound <= 500
+        && data.level is int && data.level >= 1 && data.level <= 5
+        && data.step is int && data.step >= 0 && data.step <= 10
+        && data.kind in ['l1_line', 'l1_vote', 'l2_ans', 'l3_ans', 'l4_hint', 'l4_guess', 'l5_ans']
+        && (!('text' in data) || isStringBounded(data.text, 0, 80))
+        && (!('choiceIndex' in data) || (data.choiceIndex is int && data.choiceIndex >= -1 && data.choiceIndex <= 3))
+        && (!('choiceBool' in data) || data.choiceBool is bool)
+        && (!('hasChoiceBool' in data) || data.hasChoiceBool is bool)
+        && data.skipped is bool
+        && (!('votesMap' in data) || (data.votesMap is map && data.votesMap.size() <= 6))
+        && data.usedPowerCard in ['none', 'shield', 'reverse']
+        && (!('powerTargetUid' in data) || isStringBounded(data.powerTargetUid, 0, 128))
+        && data.createdAt is timestamp;
+    }
+
+    // --- Rooms ---
+    match /rooms/{code} {
+      // Exact room code lookup allowed for signed-in users so join flow can verify existence/capacity
+      allow get: if isSignedIn() && isRoomCode(code);
+      // Never allow scraping/listing all rooms
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isRoomCode(code)
+        && isValidRoom(incoming(), code)
+        && incoming().hostUid == request.auth.uid
+        && incoming().status == 'lobby'
+        && incoming().phase == 'lobby'
+        && incoming().playerCount == 1
+        && incoming().playerNames.size() == 1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/rooms/$(code)/players/$(request.auth.uid));
+
+      allow update: if isSignedIn()
+        && isRoomCode(code)
+        && isValidRoom(incoming(), code)
+        && incoming().code == existing().code
+        && incoming().mode == existing().mode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Host updates game state / phase
+          (
+            existing().hostUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'gameRound', 'level', 'step', 'phase', 'phaseEndsAt',
+              'roundSeed', 'overdrive', 'scoredStepKey', 'l2QuestionIds',
+              'l3TargetIds', 'l4WordSetId', 'l5CardIds', 'l5InvertIndices', 'updatedAt'
+            ])
+          )
+          // Action 2: New player joins atomically (max 5 players)
+          || (
+            !isRoomMember(code)
+            && existing().playerCount < 5
+            && incoming().playerCount == existing().playerCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['playerCount', 'playerNames', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/rooms/$(code)/players/$(request.auth.uid))
+          )
+          // Action 3: Player leaves atomically (host may transfer hostUid)
+          || (
+            isRoomMember(code)
+            && incoming().playerCount == existing().playerCount - 1
+            && !existsAfter(/databases/$(database)/documents/rooms/$(code)/players/$(request.auth.uid))
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['playerCount', 'playerNames', 'updatedAt'])
+              || (
+                existing().hostUid == request.auth.uid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['playerCount', 'playerNames', 'hostUid', 'updatedAt'])
+                && (incoming().playerCount == 0 || exists(/databases/$(database)/documents/rooms/$(code)/players/$(incoming().hostUid)))
+              )
+            )
+          )
+          // Action 4: Host transfer (explicit by host, or takeover when host lastSeen > 45s stale)
+          || (
+            isRoomMember(code)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['hostUid', 'updatedAt'])
+            && exists(/databases/$(database)/documents/rooms/$(code)/players/$(incoming().hostUid))
+            && (
+              existing().hostUid == request.auth.uid
+              || (
+                incoming().hostUid == request.auth.uid
+                && get(/databases/$(database)/documents/rooms/$(code)/players/$(existing().hostUid)).data.lastSeen < request.time - duration.value(45, 's')
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+
+      // --- Players Subcollection ---
+      match /players/{uid} {
+        allow get: if isSignedIn() && isRoomCode(code) && isValidId(uid)
+          && (uid == request.auth.uid || isRoomMember(code));
+
+        allow list: if isRoomMember(code);
+
+        allow create: if isSignedIn()
+          && isRoomCode(code)
+          && isValidId(uid)
+          && uid == request.auth.uid
+          && isValidRoomPlayer(incoming(), uid)
+          && incoming().score == 0
+          && incoming().streak == 0
+          && incoming().totalFooled == 0
+          && incoming().totalCorrectVotes == 0
+          && incoming().lastDelta == 0
+          && incoming().powerCardUsed == false
+          && incoming().joinedAt == request.time
+          && incoming().lastSeen == request.time
+          && existsAfter(/databases/$(database)/documents/rooms/$(code))
+          && getAfter(/databases/$(database)/documents/rooms/$(code)).data.playerCount <= 5;
+
+        allow update: if isSignedIn()
+          && isRoomCode(code)
+          && isValidId(uid)
+          && isValidRoomPlayer(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().joinedAt == existing().joinedAt
+          && (
+            // Tier 1: Host updates scores, streak, lock resets, or powerCardUsed
+            (
+              getRoomData(code).hostUid == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'score', 'streak', 'totalFooled', 'totalCorrectVotes',
+                'lastDelta', 'locked', 'powerCard', 'powerCardUsed', 'isActive'
+              ])
+            )
+            // Tier 2: Player edits ONLY their own non-score fields (cannot change powerCard after used)
+            || (
+              uid == request.auth.uid
+              && incoming().score == existing().score
+              && incoming().streak == existing().streak
+              && incoming().totalFooled == existing().totalFooled
+              && incoming().totalCorrectVotes == existing().totalCorrectVotes
+              && incoming().lastDelta == existing().lastDelta
+              && incoming().powerCardUsed == existing().powerCardUsed
+              && (!existing().powerCardUsed || incoming().powerCard == existing().powerCard)
+              && incoming().lastSeen == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'locked', 'powerCard', 'lastSeen', 'isActive'
+              ])
+            )
+          );
+
+        allow delete: if isSignedIn()
+          && isRoomCode(code)
+          && isValidId(uid)
+          && uid == request.auth.uid;
+      }
+
+      // --- Secrets Subcollection (owner-only until reveal/leaderboard/final) ---
+      match /secrets/{secretId} {
+        allow get: if isRoomMember(code)
+          && isValidId(secretId)
+          && (
+            existing().uid == request.auth.uid
+            || isRevealPhase(getRoomData(code).phase)
+          );
+
+        allow list: if isRoomMember(code)
+          && (
+            existing().uid == request.auth.uid
+            || isRevealPhase(getRoomData(code).phase)
+          );
+
+        allow create: if isRoomMember(code)
+          && isValidId(secretId)
+          && isValidPlayerSecret(incoming())
+          && incoming().uid == request.auth.uid
+          && getRoomData(code).phase in ['level_intro', 'secret']
+          && incoming().updatedAt == request.time;
+
+        allow update: if isRoomMember(code)
+          && isValidId(secretId)
+          && isValidPlayerSecret(incoming())
+          && existing().uid == request.auth.uid
+          && incoming().uid == existing().uid
+          && getRoomData(code).phase in ['level_intro', 'secret']
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'level', 'l1PromptId', 'l1PromptText', 'l1Order', 'l4SecretWord', 'updatedAt'
+          ]);
+
+        allow delete: if false;
+      }
+
+      // --- Submissions Subcollection (owner-only until vote for lines/hints, or reveal for all) ---
+      match /submissions/{subId} {
+        allow get: if isRoomMember(code)
+          && isValidId(subId)
+          && (
+            existing().ownerUid == request.auth.uid
+            || isRevealPhase(getRoomData(code).phase)
+            || (
+              getRoomData(code).phase == 'vote'
+              && existing().kind in ['l1_line', 'l4_hint']
+            )
+          );
+
+        allow list: if isRoomMember(code)
+          && (
+            existing().ownerUid == request.auth.uid
+            || isRevealPhase(getRoomData(code).phase)
+            || (
+              getRoomData(code).phase == 'vote'
+              && existing().kind in ['l1_line', 'l4_hint']
+            )
+          );
+
+        allow create: if isRoomMember(code)
+          && isValidId(subId)
+          && isValidSubmission(incoming())
+          && incoming().ownerUid == request.auth.uid
+          && getRoomData(code).phase in ['secret', 'vote']
+          && incoming().createdAt == request.time;
+
+        allow update: if isRoomMember(code)
+          && isValidId(subId)
+          && isValidSubmission(incoming())
+          && existing().ownerUid == request.auth.uid
+          && incoming().ownerUid == existing().ownerUid
+          && getRoomData(code).phase in ['secret', 'vote']
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'text', 'choiceIndex', 'choiceBool', 'hasChoiceBool',
+            'skipped', 'votesMap', 'usedPowerCard', 'powerTargetUid'
+          ]);
+
+        allow delete: if false;
+      }
+    }
+  }
+}
