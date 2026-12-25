@@ -84,7 +84,12 @@ import {
   scoreL5Card,
 } from '../utils/scoring';
 
-const BASE_L5_TIMERS = [5, 4.5, 4, 3.5, 3, 3];
+const BASE_L1_TIMER = 60;
+const BASE_VOTE_TIMER = 45;
+const BASE_L2_TIMER = 30;
+const BASE_L3_TIMER = 35;
+const BASE_L4_TIMER = 45;
+const BASE_L5_TIMERS = [40, 38, 36, 34, 32, 30];
 
 interface OnlineGameScreenProps {
   roomCode: string;
@@ -123,6 +128,7 @@ export function OnlineGameScreen({
   const [submitting, setSubmitting] = useState(false);
 
   const scoredKeyRef = useRef<string>('');
+  const revealLoadedKeyRef = useRef<string>('');
   const playersRef = useRef<OnlinePlayerDoc[]>([]);
   const roomRef = useRef<OnlineRoomDoc | null>(null);
   const secretWriteKeyRef = useRef<string>('');
@@ -267,7 +273,7 @@ export function OnlineGameScreen({
     return {
       ...base,
       inverted,
-      timerSec: scaleTimer(BASE_L5_TIMERS[room.step] ?? 3),
+      timerSec: scaleTimer(BASE_L5_TIMERS[room.step] ?? 30),
     };
   }, [room, scaleTimer]);
 
@@ -346,11 +352,12 @@ export function OnlineGameScreen({
   useEffect(() => {
     if (!room || room.phase !== 'reveal') return;
     const stepKey = `${room.gameRound}_${room.level}_${room.step}`;
+    if (revealLoadedKeyRef.current === stepKey) return;
 
     (async () => {
-      const currentPlayers = playersRef.current.filter(
-        (p) => (p.joinedFromLevel ?? 1) <= room.level
-      );
+      const currentPlayers = playersRef.current
+        .filter((p) => (p.joinedFromLevel ?? 1) <= room.level)
+        .map((p) => ({ ...p, id: p.id || p.uid }));
 
       if (room.level === 1) {
         const [secrets, lines, votes] = await Promise.all([
@@ -388,6 +395,7 @@ export function OnlineGameScreen({
 
         const result = scoreL1Round(currentPlayers, l1Subs, l1Votes);
         setL1Reveal(result);
+        revealLoadedKeyRef.current = stepKey;
 
         if (isHost && room.scoredStepKey !== stepKey && scoredKeyRef.current !== stepKey) {
           scoredKeyRef.current = stepKey;
@@ -402,6 +410,7 @@ export function OnlineGameScreen({
         }));
         const { result, updatedPlayers } = scoreL2Question(currentPlayers, currentL2Question, answers);
         setL2Reveal(result);
+        revealLoadedKeyRef.current = stepKey;
         if (isHost && room.scoredStepKey !== stepKey && scoredKeyRef.current !== stepKey) {
           scoredKeyRef.current = stepKey;
           await hostCommitStepScores(roomCode, stepKey, updatedPlayers);
@@ -433,6 +442,7 @@ export function OnlineGameScreen({
           }));
           const { result, updatedPlayers } = scoreL3Question(currentPlayers, q, answers);
           setL3Reveal(result);
+          revealLoadedKeyRef.current = stepKey;
           if (isHost && room.scoredStepKey !== stepKey && scoredKeyRef.current !== stepKey) {
             scoredKeyRef.current = stepKey;
             await hostCommitStepScores(roomCode, stepKey, updatedPlayers);
@@ -473,6 +483,7 @@ export function OnlineGameScreen({
 
         const result = scoreL4Round(currentPlayers, subs, guessEntries);
         setL4Reveal(result);
+        revealLoadedKeyRef.current = stepKey;
         if (isHost && room.scoredStepKey !== stepKey && scoredKeyRef.current !== stepKey) {
           scoredKeyRef.current = stepKey;
           const updated = applyL4RoundResult(currentPlayers, result);
@@ -487,6 +498,7 @@ export function OnlineGameScreen({
         }));
         const { result, updatedPlayers } = scoreL5Card(currentPlayers, currentL5Card, answers);
         setL5Reveal(result);
+        revealLoadedKeyRef.current = stepKey;
         if (isHost && room.scoredStepKey !== stepKey && scoredKeyRef.current !== stepKey) {
           scoredKeyRef.current = stepKey;
           await hostCommitStepScores(roomCode, stepKey, updatedPlayers);
@@ -516,12 +528,12 @@ export function OnlineGameScreen({
     } else if (r.phase === 'secret' && r.level === 1) {
       await hostUpdateRoom(roomCode, {
         phase: 'vote',
-        phaseEndsAt: makeServerTimestampAfter(scaleTimer(25), serverOffsetMs),
+        phaseEndsAt: makeServerTimestampAfter(scaleTimer(BASE_VOTE_TIMER), serverOffsetMs),
       });
     } else if (r.phase === 'secret' && r.level === 4) {
       await hostUpdateRoom(roomCode, {
         phase: 'vote',
-        phaseEndsAt: makeServerTimestampAfter(scaleTimer(25), serverOffsetMs),
+        phaseEndsAt: makeServerTimestampAfter(scaleTimer(BASE_VOTE_TIMER), serverOffsetMs),
       });
     } else {
       // Transition to reveal (scores committed by reveal effect with scoredStepKey guard)
@@ -560,13 +572,13 @@ export function OnlineGameScreen({
       await hostUpdateRoom(roomCode, {
         phase: 'secret',
         step: 0,
-        phaseEndsAt: makeServerTimestampAfter(scaleTimer(30), serverOffsetMs),
+        phaseEndsAt: makeServerTimestampAfter(scaleTimer(BASE_L1_TIMER), serverOffsetMs),
       });
     } else if (room.level === 2) {
       await hostUpdateRoom(roomCode, {
         phase: 'secret',
         step: 0,
-        phaseEndsAt: makeServerTimestampAfter(scaleTimer(7), serverOffsetMs),
+        phaseEndsAt: makeServerTimestampAfter(scaleTimer(BASE_L2_TIMER), serverOffsetMs),
       });
     } else if (room.level === 3) {
       if ((room.l3TargetIds ?? []).length === 0) {
@@ -575,14 +587,14 @@ export function OnlineGameScreen({
         await hostUpdateRoom(roomCode, {
           phase: 'secret',
           step: 0,
-          phaseEndsAt: makeServerTimestampAfter(scaleTimer(10), serverOffsetMs),
+          phaseEndsAt: makeServerTimestampAfter(scaleTimer(BASE_L3_TIMER), serverOffsetMs),
         });
       }
     } else if (room.level === 4) {
       await hostUpdateRoom(roomCode, {
         phase: 'secret',
         step: 0,
-        phaseEndsAt: makeServerTimestampAfter(scaleTimer(20), serverOffsetMs),
+        phaseEndsAt: makeServerTimestampAfter(scaleTimer(BASE_L4_TIMER), serverOffsetMs),
       });
     } else if (room.level === 5) {
       await hostUpdateRoom(roomCode, {
@@ -602,20 +614,20 @@ export function OnlineGameScreen({
       await hostUpdateRoom(roomCode, {
         step: room.step + 1,
         phase: 'secret',
-        phaseEndsAt: makeServerTimestampAfter(scaleTimer(7), serverOffsetMs),
+        phaseEndsAt: makeServerTimestampAfter(scaleTimer(BASE_L2_TIMER), serverOffsetMs),
       });
     } else if (room.level === 3 && room.step < (room.l3TargetIds?.length ?? 0) - 1) {
       await hostUpdateRoom(roomCode, {
         step: room.step + 1,
         phase: 'secret',
-        phaseEndsAt: makeServerTimestampAfter(scaleTimer(10), serverOffsetMs),
+        phaseEndsAt: makeServerTimestampAfter(scaleTimer(BASE_L3_TIMER), serverOffsetMs),
       });
     } else if (room.level === 5 && room.step < 5) {
       const nextStep = room.step + 1;
       await hostUpdateRoom(roomCode, {
         step: nextStep,
         phase: 'secret',
-        phaseEndsAt: makeServerTimestampAfter(scaleTimer(BASE_L5_TIMERS[nextStep] ?? 3), serverOffsetMs),
+        phaseEndsAt: makeServerTimestampAfter(scaleTimer(BASE_L5_TIMERS[nextStep] ?? 30), serverOffsetMs),
       });
     } else {
       await hostUpdateRoom(roomCode, { phase: 'leaderboard', phaseEndsAt: null });
@@ -884,7 +896,7 @@ export function OnlineGameScreen({
       },
       2: {
         title: 'উল্টো লজিক',
-        desc: '৩টা ঝটপট প্রশ্ন, ৭ সেকেন্ড করে। নিয়ম উল্টো — ভুলটা ধরো!',
+        desc: '৩টা ঝটপট প্রশ্ন, ৩০ সেকেন্ড করে। নিয়ম উল্টো — ভুলটা ধরো!',
         pts: 'সঠিক +১০০ · ভুল/টাইম শেষ −৫০',
       },
       3: {
@@ -950,7 +962,19 @@ export function OnlineGameScreen({
       <div className="w-full max-w-[300px]">
         <ServerTimerBar
           endsAtMs={endsAtMs}
-          totalSec={scaleTimer(room.level === 5 ? 5 : 25)}
+          totalSec={scaleTimer(
+            room.phase === 'vote'
+              ? BASE_VOTE_TIMER
+              : room.level === 1
+                ? BASE_L1_TIMER
+                : room.level === 2
+                  ? BASE_L2_TIMER
+                  : room.level === 3
+                    ? BASE_L3_TIMER
+                    : room.level === 4
+                      ? BASE_L4_TIMER
+                      : (BASE_L5_TIMERS[room.step] ?? 30)
+          )}
           serverOffsetMs={serverOffsetMs}
           onExpire={isHost ? hostAdvancePhase : undefined}
         />
@@ -1025,7 +1049,7 @@ export function OnlineGameScreen({
         <div className="flex-1 flex flex-col gap-4 animate-screen-in pb-4">
           <ServerTimerBar
             endsAtMs={endsAtMs}
-            totalSec={scaleTimer(30)}
+            totalSec={scaleTimer(BASE_L1_TIMER)}
             serverOffsetMs={serverOffsetMs}
             onTickLastFive={() => playSound('tick', muted)}
             onExpire={() => {
@@ -1080,7 +1104,7 @@ export function OnlineGameScreen({
         <div className="flex-1 flex flex-col gap-4 animate-screen-in pb-4">
           <ServerTimerBar
             endsAtMs={endsAtMs}
-            totalSec={scaleTimer(7)}
+            totalSec={scaleTimer(BASE_L2_TIMER)}
             serverOffsetMs={serverOffsetMs}
             onTickLastFive={() => playSound('tick', muted)}
             onExpire={() => {
@@ -1128,7 +1152,7 @@ export function OnlineGameScreen({
         <div className="flex-1 flex flex-col gap-4 animate-screen-in pb-4">
           <ServerTimerBar
             endsAtMs={endsAtMs}
-            totalSec={scaleTimer(10)}
+            totalSec={scaleTimer(BASE_L3_TIMER)}
             serverOffsetMs={serverOffsetMs}
             onTickLastFive={() => playSound('tick', muted)}
             onExpire={() => {
@@ -1163,7 +1187,7 @@ export function OnlineGameScreen({
         <div className="flex-1 flex flex-col gap-4 animate-screen-in pb-4">
           <ServerTimerBar
             endsAtMs={endsAtMs}
-            totalSec={scaleTimer(20)}
+            totalSec={scaleTimer(BASE_L4_TIMER)}
             serverOffsetMs={serverOffsetMs}
             onTickLastFive={() => playSound('tick', muted)}
             onExpire={() => {
@@ -1293,7 +1317,7 @@ export function OnlineGameScreen({
       <div className="flex-1 flex flex-col gap-4 animate-screen-in pb-4">
         <ServerTimerBar
           endsAtMs={endsAtMs}
-          totalSec={scaleTimer(25)}
+          totalSec={scaleTimer(BASE_VOTE_TIMER)}
           serverOffsetMs={serverOffsetMs}
           onExpire={() => {
             if (room.level === 1) submitL1Votes();
@@ -1433,7 +1457,30 @@ export function OnlineGameScreen({
               {!item.submission.skipped && (
                 <p className="text-sm text-slate-200">“{item.submission.line}”</p>
               )}
-              <div className="text-xs text-[#F59E0B]">{item.roast}</div>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-[#F59E0B]">{item.roast}</span>
+                {item.writerPoints > 0 && (
+                  <span className="font-bold text-[#22C55E] tabular-nums shrink-0">
+                    +{toBnNum(item.writerPoints)}
+                  </span>
+                )}
+              </div>
+              {item.voterResults.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1 border-t border-white/[0.06]">
+                  {item.voterResults.map((vr) => (
+                    <span
+                      key={vr.voterId}
+                      className={`text-xs px-2 py-0.5 rounded-lg tabular-nums ${
+                        vr.correct
+                          ? 'bg-[#22C55E]/15 text-[#22C55E]'
+                          : 'bg-[#EF4444]/15 text-[#EF4444]'
+                      }`}
+                    >
+                      {vr.voterName}: {vr.totalPoints > 0 ? `+${toBnNum(vr.totalPoints)}` : '০'}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
           {renderFooter()}
@@ -1547,11 +1594,31 @@ export function OnlineGameScreen({
                   <span>{p.name}</span>
                   {p.uid === room.hostUid && <Crown className="w-3.5 h-3.5 text-[#F59E0B]" />}
                 </div>
-                {p.streak >= 2 && (
-                  <div className="text-xs text-[#F59E0B] inline-flex items-center gap-0.5 tabular-nums">
-                    <Flame className="w-3 h-3" /> স্ট্রিক {toBnNum(p.streak)}
-                  </div>
-                )}
+                <div className="text-xs flex items-center gap-1.5 tabular-nums">
+                  <span
+                    className={
+                      p.lastDelta > 0
+                        ? 'text-[#22C55E]'
+                        : p.lastDelta < 0
+                          ? 'text-[#EF4444]'
+                          : 'text-slate-400'
+                    }
+                  >
+                    {p.lastDelta > 0
+                      ? `+${toBnNum(p.lastDelta)} এই লেভেলে`
+                      : p.lastDelta < 0
+                        ? `−${toBnNum(Math.abs(p.lastDelta))} এই লেভেলে`
+                        : '০ এই লেভেলে'}
+                  </span>
+                  {p.streak >= 2 && (
+                    <>
+                      <span className="text-slate-600" aria-hidden="true">·</span>
+                      <span className="text-[#F59E0B] inline-flex items-center gap-0.5">
+                        <Flame className="w-3 h-3" /> স্ট্রিক {toBnNum(p.streak)}
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
             <div className="text-xl font-bold text-white tabular-nums">{toBnNum(p.score)}</div>

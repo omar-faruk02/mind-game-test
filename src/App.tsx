@@ -36,6 +36,8 @@ import { L5PlayScreen } from './screens/L5PlayScreen';
 import { L5RevealScreen } from './screens/L5RevealScreen';
 import { ScoreboardScreen } from './screens/ScoreboardScreen';
 import { FinalAwardsScreen } from './screens/FinalAwardsScreen';
+import { NumberStormHub } from './games/number-storm/NumberStormHub';
+import { isNumberStormRoom } from './games/number-storm/service';
 import type {
   L1Prompt,
   L1RoundResult,
@@ -72,11 +74,11 @@ import {
   scoreL5Card,
 } from './utils/scoring';
 
-const BASE_L1_TIMER_SEC = 30;
-const BASE_L2_TIMER_SEC = 7;
-const BASE_L3_TIMER_SEC = 10;
-const BASE_L4_TIMER_SEC = 20;
-const BASE_L5_TIMERS = [5, 4.5, 4, 3.5, 3, 3];
+const BASE_L1_TIMER_SEC = 60;
+const BASE_L2_TIMER_SEC = 30;
+const BASE_L3_TIMER_SEC = 35;
+const BASE_L4_TIMER_SEC = 45;
+const BASE_L5_TIMERS = [40, 38, 36, 34, 32, 30];
 
 interface L1TurnAssignment {
   playerId: string;
@@ -325,7 +327,7 @@ export default function App() {
     const cards: L5Card[] = chosen.map((c, idx) => ({
       ...c,
       inverted: invertIndices.has(idx),
-      timerSec: scaleTimer(BASE_L5_TIMERS[idx] ?? 3),
+      timerSec: scaleTimer(BASE_L5_TIMERS[idx] ?? 30),
     }));
     setCurrentLevel(5);
     setPlayers((prev) => prev.map((p) => ({ ...p, lastDelta: 0 })));
@@ -763,6 +765,7 @@ export default function App() {
     'l5-play': 'লেভেল ৫ · ওভারড্রাইভ',
     'l5-reveal': 'লেভেল ৫ রিভিল',
     'final-awards': 'ফাইনাল অ্যাওয়ার্ড',
+    'number-storm': 'নাম্বার ঝড়',
   };
 
   const activeSecretPlayer = players[turnIndex];
@@ -856,8 +859,8 @@ export default function App() {
     5: {
       title: 'ওভারড্রাইভ',
       description:
-        'শেষ লড়াই! ৬টা সুপার ফাস্ট সত্যি/মিথ্যা কার্ড। “উল্টো!” দেখলে আসল উত্তরের বিপরীতটা দেবে। সময় ৫ সে. থেকে ৩ সেকেন্ডে নামবে!',
-      timerSec: scaleTimer(5),
+        'শেষ লড়াই! ৬টা সত্যি/মিথ্যা কার্ড। “উল্টো!” দেখলে আসল উত্তরের বিপরীতটা দেবে। সময় ৪০ সে. থেকে ৩০ সেকেন্ডে নামবে!',
+      timerSec: scaleTimer(40),
       pointsHint: 'সঠিক +৫০ · ভুল বা টাইম শেষ −২৫',
       onStart: () => {
         tapFeedback();
@@ -909,9 +912,26 @@ export default function App() {
             tapFeedback();
             setScreen('mode-select');
           }}
+          onStartNumberStorm={() => {
+            tapFeedback();
+            setOnlineRoomCode('');
+            setScreen('number-storm');
+          }}
           onHowToPlay={() => {
             tapFeedback();
             setScreen('how-to-play');
+          }}
+        />
+      )}
+
+      {screen === 'number-storm' && (
+        <NumberStormHub
+          muted={muted}
+          initialRoomCode={onlineRoomCode}
+          initialOnlineName={reconnectInfo?.name || ''}
+          onExitToAppHome={() => {
+            setOnlineRoomCode('');
+            setScreen('home');
           }}
         />
       )}
@@ -954,10 +974,11 @@ export default function App() {
           initialRoomCode={urlRoomPrefill || reconnectInfo?.roomCode || ''}
           initialName={reconnectInfo?.name || ''}
           canReconnectCode={reconnectInfo?.roomCode ?? null}
-          onEnteredRoom={(code) => {
+          onEnteredRoom={async (code) => {
             tapFeedback();
             setOnlineRoomCode(code);
-            setScreen('lobby');
+            const isNs = await isNumberStormRoom(code);
+            setScreen(isNs ? 'number-storm' : 'lobby');
           }}
           onSwitchOffline={() => {
             tapFeedback();
@@ -1264,7 +1285,7 @@ export default function App() {
                 onClick={async () => {
                   tapFeedback();
                   setConfirmExitOpen(false);
-                  if (screen === 'lobby' && onlineRoomCode && auth.currentUser?.uid) {
+                  if ((screen === 'lobby' || screen === 'number-storm') && onlineRoomCode && auth.currentUser?.uid) {
                     await leaveOnlineRoom(onlineRoomCode, auth.currentUser.uid);
                     setOnlineRoomCode('');
                     setReconnectInfo(null);

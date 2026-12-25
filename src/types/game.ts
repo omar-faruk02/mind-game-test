@@ -24,7 +24,8 @@ export type ScreenName =
   | 'l4-reveal'
   | 'l5-play'
   | 'l5-reveal'
-  | 'final-awards';
+  | 'final-awards'
+  | 'number-storm';
 
 export type TruthOrBluff = 'truth' | 'bluff';
 

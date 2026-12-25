@@ -374,6 +374,147 @@ service cloud.firestore {
 
         allow delete: if false;
       }
+
+      // --- Number Storm Subcollections (separate game mode, reuses rooms & players) ---
+      function isValidNsState(data) {
+        return data.keys().hasAll([
+            'gameRound', 'phase', 'roundNumber', 'playerOrder',
+            'resolvedStepKey', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'gameRound', 'phase', 'roundNumber', 'phaseEndsAt',
+            'playerOrder', 'surpriseSchedule', 'scores', 'steals',
+            'predictions', 'lastOutcome', 'resolvedStepKey',
+            'lockedUids', 'updatedAt'
+          ])
+          && data.gameRound is int && data.gameRound >= 1 && data.gameRound <= 500
+          && data.phase in [
+            'lobby', 'dealing', 'pass', 'power_pick', 'predict',
+            'round_intro', 'play', 'reveal', 'finished'
+          ]
+          && data.roundNumber is int && data.roundNumber >= 0 && data.roundNumber <= 20
+          && (!('phaseEndsAt' in data) || data.phaseEndsAt == null || data.phaseEndsAt is timestamp)
+          && isValidBoundedStringList(data.playerOrder, 5)
+          && isStringBounded(data.resolvedStepKey, 0, 80)
+          && data.updatedAt is timestamp;
+      }
+
+      function isValidNsHand(data, uid) {
+        return data.keys().hasAll(['uid', 'gameRound', 'hand', 'updatedAt'])
+          && data.keys().hasOnly([
+            'uid', 'gameRound', 'hand', 'passedOut', 'receivedIn',
+            'pickedPowers', 'usedPowers', 'lastSpyReveal', 'updatedAt'
+          ])
+          && data.uid == uid
+          && data.gameRound is int && data.gameRound >= 1 && data.gameRound <= 500
+          && data.hand is list && data.hand.size() <= 15
+          && data.updatedAt is timestamp;
+      }
+
+      function isValidNsMove(data) {
+        return data.keys().hasAll(['ownerUid', 'gameRound', 'kind', 'stepKey', 'createdAt'])
+          && data.keys().hasOnly([
+            'ownerUid', 'gameRound', 'kind', 'stepKey',
+            'passCards', 'powers', 'prediction', 'card', 'power',
+            'spyTargetId', 'timedOut', 'createdAt'
+          ])
+          && isValidId(data.ownerUid)
+          && data.gameRound is int && data.gameRound >= 1 && data.gameRound <= 500
+          && data.kind in ['pass', 'power_pick', 'predict', 'spy', 'play']
+          && isStringBounded(data.stepKey, 1, 80)
+          && data.createdAt is timestamp;
+      }
+
+      function isValidNsReaction(data, uid) {
+        return data.keys().hasAll(['uid', 'content', 'kind', 'sentAt'])
+          && data.keys().hasOnly(['uid', 'content', 'kind', 'sentAt'])
+          && data.uid == uid
+          && isStringBounded(data.content, 1, 40)
+          && data.kind in ['emoji', 'line']
+          && data.sentAt is timestamp;
+      }
+
+      match /nsState/{docId} {
+        allow get: if isRoomMember(code) && docId == 'main';
+        allow list: if false;
+
+        allow create, update: if isRoomMember(code)
+          && docId == 'main'
+          && getRoomData(code).hostUid == request.auth.uid
+          && isValidNsState(incoming())
+          && incoming().updatedAt == request.time;
+
+        allow delete: if false;
+      }
+
+      // Hands are strictly owner-read only (plus host for dealing/passing/resolving)
+      match /nsHands/{uid} {
+        allow get: if isRoomMember(code)
+          && isValidId(uid)
+          && (uid == request.auth.uid || getRoomData(code).hostUid == request.auth.uid);
+
+        allow list: if isRoomMember(code)
+          && getRoomData(code).hostUid == request.auth.uid;
+
+        allow create, update: if isRoomMember(code)
+          && isValidId(uid)
+          && getRoomData(code).hostUid == request.auth.uid
+          && isValidNsHand(incoming(), uid)
+          && incoming().updatedAt == request.time;
+
+        allow delete: if false;
+      }
+
+      match /nsMoves/{moveId} {
+        allow get: if isRoomMember(code)
+          && isValidId(moveId)
+          && (
+            existing().ownerUid == request.auth.uid
+            || getRoomData(code).hostUid == request.auth.uid
+            || get(/databases/$(database)/documents/rooms/$(code)/nsState/main).data.phase in ['reveal', 'finished']
+          );
+
+        allow list: if isRoomMember(code)
+          && (
+            existing().ownerUid == request.auth.uid
+            || getRoomData(code).hostUid == request.auth.uid
+            || get(/databases/$(database)/documents/rooms/$(code)/nsState/main).data.phase in ['reveal', 'finished']
+          );
+
+        allow create: if isRoomMember(code)
+          && isValidId(moveId)
+          && isValidNsMove(incoming())
+          && incoming().ownerUid == request.auth.uid
+          && incoming().createdAt == request.time;
+
+        allow update: if isRoomMember(code)
+          && isValidId(moveId)
+          && isValidNsMove(incoming())
+          && existing().ownerUid == request.auth.uid
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt;
+
+        allow delete: if false;
+      }
+
+      match /nsReactions/{uid} {
+        allow get, list: if isRoomMember(code);
+
+        allow create: if isRoomMember(code)
+          && isValidId(uid)
+          && uid == request.auth.uid
+          && isValidNsReaction(incoming(), uid)
+          && incoming().sentAt == request.time;
+
+        allow update: if isRoomMember(code)
+          && isValidId(uid)
+          && uid == request.auth.uid
+          && isValidNsReaction(incoming(), uid)
+          && incoming().sentAt == request.time
+          && existing().sentAt < request.time - duration.value(2, 's');
+
+        allow delete: if false;
+      }
     }
   }
 }

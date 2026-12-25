@@ -114,12 +114,156 @@
   animation: shake-soft 280ms ease-in-out;
 }
 
+@keyframes ns-deal-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-48px) scale(0.7) rotate(-8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes ns-fly-to-table {
+  0% {
+    opacity: 0;
+    transform: translateY(70px) scale(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ns-card-flip {
+  0% {
+    transform: perspective(600px) rotateY(90deg) scale(0.92);
+    opacity: 0.4;
+  }
+  65% {
+    transform: perspective(600px) rotateY(-8deg) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(600px) rotateY(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes ns-winner-glow {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 26px 4px rgba(245, 158, 11, 0.45);
+  }
+}
+
+@keyframes ns-dan-fly {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-76px) scale(1.3);
+  }
+}
+
+@keyframes ns-banner-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ns-react-float {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.75);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.08);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(-20px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-34px) scale(0.92);
+  }
+}
+
+@keyframes ns-confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translateY(-10vh) rotate(0deg);
+  }
+  100% {
+    opacity: 0.25;
+    transform: translateY(105vh) rotate(540deg);
+  }
+}
+
+.ns-deal-in {
+  animation: ns-deal-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ns-fly-table {
+  animation: ns-fly-to-table 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ns-card-flip {
+  animation: ns-card-flip 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ns-winner-glow {
+  animation: ns-winner-glow 1100ms ease-in-out infinite;
+}
+
+.ns-dan-fly {
+  animation: ns-dan-fly 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ns-banner-in {
+  animation: ns-banner-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ns-react-float {
+  animation: ns-react-float 2400ms ease-out both;
+}
+
+.ns-confetti-piece {
+  animation: ns-confetti-fall 2600ms linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-screen-in,
   .animate-pop-in,
   .animate-card-reveal,
   .animate-timer-urgent,
-  .animate-shake {
+  .animate-shake,
+  .ns-deal-in,
+  .ns-fly-table,
+  .ns-card-flip,
+  .ns-winner-glow,
+  .ns-dan-fly,
+  .ns-banner-in,
+  .ns-react-float,
+  .ns-confetti-piece {
     animation: none;
   }
 }

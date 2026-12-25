@@ -324,7 +324,10 @@ export async function leaveOnlineRoom(code: string, uid: string): Promise<void> 
   try {
     const playersSnap = await getDocs(query(collection(db, 'rooms', code, 'players'), limit(5)));
     const remaining = playersSnap.docs
-      .map((d) => d.data() as OnlinePlayerDoc)
+      .map((d) => {
+        const data = d.data() as Omit<OnlinePlayerDoc, 'id'>;
+        return { ...data, id: data.uid || d.id } as OnlinePlayerDoc;
+      })
       .filter((p) => p.uid !== uid)
       .sort((a, b) => (a.joinedAt?.toMillis() ?? 0) - (b.joinedAt?.toMillis() ?? 0));
 
@@ -396,7 +399,10 @@ export function subscribeToPlayers(
     q,
     (snap) => {
       const list = snap.docs
-        .map((d) => d.data() as OnlinePlayerDoc)
+        .map((d) => {
+          const data = d.data() as Omit<OnlinePlayerDoc, 'id'>;
+          return { ...data, id: data.uid || d.id } as OnlinePlayerDoc;
+        })
         .sort((a, b) => (a.joinedAt?.toMillis() ?? 0) - (b.joinedAt?.toMillis() ?? 0));
       onData(list);
     },
@@ -675,7 +681,9 @@ export async function hostCommitStepScores(
       if (room.scoredStepKey === stepKey) return false; // Never score the same step twice!
 
       for (const p of updatedPlayers) {
-        const pRef = doc(db, 'rooms', code, 'players', p.id);
+        const playerId = p.id || (p as OnlinePlayerDoc).uid;
+        if (!playerId) continue;
+        const pRef = doc(db, 'rooms', code, 'players', playerId);
         tx.update(pRef, {
           score: Math.max(0, Math.round(p.score)),
           streak: Math.max(0, Math.round(p.streak)),

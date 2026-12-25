@@ -1,14 +1,21 @@
-import { HelpCircle, Play, Volume2, VolumeX } from 'lucide-react';
+import { HelpCircle, Layers, Play, Volume2, VolumeX } from 'lucide-react';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 
 interface HomeScreenProps {
   muted: boolean;
   onToggleMute: () => void;
   onStart: () => void;
+  onStartNumberStorm: () => void;
   onHowToPlay: () => void;
 }
 
-export function HomeScreen({ muted, onToggleMute, onStart, onHowToPlay }: HomeScreenProps) {
+export function HomeScreen({
+  muted,
+  onToggleMute,
+  onStart,
+  onStartNumberStorm,
+  onHowToPlay,
+}: HomeScreenProps) {
   return (
     <div className="flex-1 flex flex-col justify-between py-4 animate-screen-in">
       <div className="flex items-center justify-end">
@@ -22,11 +29,11 @@ export function HomeScreen({ muted, onToggleMute, onStart, onHowToPlay }: HomeSc
         </button>
       </div>
 
-      <div className="flex flex-col items-center text-center my-auto py-8">
-        <div className="mb-6 w-20 h-20 rounded-3xl bg-[#1F2937] border border-[#8B5CF6]/40 flex items-center justify-center shadow-[0_12px_40px_rgba(139,92,246,0.22)]">
+      <div className="flex flex-col items-center text-center my-auto py-4">
+        <div className="mb-4 w-16 h-16 rounded-3xl bg-[#1F2937] border border-[#8B5CF6]/40 flex items-center justify-center shadow-[0_12px_40px_rgba(139,92,246,0.22)]">
           <svg
             viewBox="0 0 64 64"
-            className="w-12 h-12"
+            className="w-10 h-10"
             fill="none"
             aria-hidden="true"
           >
@@ -48,39 +55,55 @@ export function HomeScreen({ muted, onToggleMute, onStart, onHowToPlay }: HomeSc
           </svg>
         </div>
 
-        <h1 className="text-[40px] leading-[1.08] font-bold tracking-tight text-white">
+        <h1 className="text-[36px] leading-[1.08] font-bold tracking-tight text-white">
           MindTrap Duel
         </h1>
-        <p className="mt-3 text-lg text-slate-300 max-w-[280px] leading-snug">
-          সত্যি বলো, নাকি চাপা মারো — বন্ধুদের ধরতে পারবে?
+        <p className="mt-2 text-sm text-slate-300 max-w-[270px] leading-snug">
+          বন্ধুদের সাথে খেলার ২টা পার্টি গেম — কোনটা খেলবে?
         </p>
-
-        <div className="mt-5 text-xs font-medium text-slate-400 flex items-center gap-2">
-          <span>২–৫ বন্ধু</span>
-          <span aria-hidden="true">·</span>
-          <span>৫ লেভেল</span>
-          <span aria-hidden="true">·</span>
-          <span>৪–৬ মিনিট</span>
-        </div>
       </div>
 
       <div className="flex flex-col gap-3 pb-2">
         <button
           type="button"
           onClick={onStart}
-          className="w-full min-h-[56px] rounded-2xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-semibold text-lg flex items-center justify-center gap-2.5 shadow-[0_8px_28px_rgba(139,92,246,0.32)] active:scale-[0.98] transition"
+          className="w-full text-left p-4 rounded-2xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white flex items-center justify-between gap-3 shadow-[0_8px_28px_rgba(139,92,246,0.32)] active:scale-[0.98] transition min-h-[68px]"
         >
-          <Play className="w-5 h-5 fill-current" />
-          <span>খেলা শুরু করো</span>
+          <div>
+            <div className="text-lg font-bold leading-tight">MindTrap Duel</div>
+            <div className="text-xs text-white/85 mt-0.5">
+              সত্যি বলো, নাকি চাপা মারো · ৫ লেভেল · ২–৫ বন্ধু
+            </div>
+          </div>
+          <Play className="w-6 h-6 fill-current shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          onClick={onStartNumberStorm}
+          className="w-full text-left p-4 rounded-2xl bg-gradient-to-r from-[#B45309] to-[#F59E0B] hover:brightness-105 text-[#111827] flex items-center justify-between gap-3 shadow-[0_8px_26px_rgba(245,158,11,0.28)] active:scale-[0.98] transition min-h-[68px]"
+        >
+          <div>
+            <div className="text-lg font-extrabold leading-tight flex items-center gap-1.5">
+              <span>নাম্বার ঝড়</span>
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#111827]/20">
+                নতুন
+              </span>
+            </div>
+            <div className="text-xs text-[#111827]/85 font-medium mt-0.5">
+              ১০ কার্ডের বাজি · ৩ সারপ্রাইজ রাউন্ড · পাওয়ার কার্ড
+            </div>
+          </div>
+          <Layers className="w-6 h-6 shrink-0" />
         </button>
 
         <button
           type="button"
           onClick={onHowToPlay}
-          className="w-full min-h-[52px] rounded-2xl bg-[#1F2937] hover:bg-[#273244] text-slate-200 font-medium text-base flex items-center justify-center gap-2 active:scale-[0.98] transition"
+          className="w-full min-h-[48px] rounded-2xl bg-[#1F2937] hover:bg-[#273244] text-slate-200 font-medium text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition"
         >
-          <HelpCircle className="w-5 h-5 text-slate-400" />
-          <span>কিভাবে খেলবে</span>
+          <HelpCircle className="w-4 h-4 text-slate-400" />
+          <span>MindTrap নিয়ম</span>
         </button>
 
         <PWAInstallButton />
