@@ -1,9 +1,9 @@
 import { Check, Crown, Eye, EyeOff, Flame, Shuffle, Zap } from 'lucide-react';
-import { toBnNum } from '../../../utils/bangla';
+import { useLanguage } from '../../../contexts/LanguageContext';
 import { NUMBER_STORM_CONFIG } from '../config';
 import {
-  POWER_META,
-  SURPRISE_META,
+  getPowerMeta,
+  getSurpriseMeta,
   type NsReaction,
   type NsRoundOutcome,
   type SurpriseType,
@@ -44,8 +44,46 @@ export function GameTable({
   isSpyTargetMode = false,
   onSelectSpyTarget,
 }: GameTableProps) {
-  const sMeta = SURPRISE_META[surprise];
+  const { lang, isEn, fmtNum } = useLanguage();
+  const sMeta = getSurpriseMeta(surprise, lang);
   const nowMs = Date.now();
+
+  const localizeReaction = (r: NsReaction): string => {
+    if (r.kind !== 'line') return r.content;
+    const bnIdx = NUMBER_STORM_CONFIG.reactionLines.indexOf(r.content);
+    if (bnIdx !== -1) {
+      return isEn
+        ? NUMBER_STORM_CONFIG.reactionLinesEn[bnIdx] ?? r.content
+        : NUMBER_STORM_CONFIG.reactionLines[bnIdx];
+    }
+    const enIdx = NUMBER_STORM_CONFIG.reactionLinesEn.indexOf(r.content);
+    if (enIdx !== -1) {
+      return isEn
+        ? NUMBER_STORM_CONFIG.reactionLinesEn[enIdx]
+        : NUMBER_STORM_CONFIG.reactionLines[enIdx];
+    }
+    return r.content;
+  };
+
+  const formatOutcomeNote = (outcome: NsRoundOutcome): string => {
+    if (!isEn) return outcome.noteBangla;
+    const nameOf = (id?: string | null) =>
+      (id && players.find((p) => p.id === id)?.name) || 'Player';
+    const danLabel = `${fmtNum(outcome.danValue)} ${outcome.danValue === 1 ? 'trick' : 'tricks'}`;
+    if (outcome.stolenByPlayerId) {
+      return `${nameOf(outcome.stolenByPlayerId)} STOLE ${danLabel} from ${nameOf(outcome.rawWinnerId)}!`;
+    }
+    let note = `${nameOf(outcome.finalWinnerId)} wins ${danLabel}!`;
+    if (outcome.tieBreakUsed) {
+      note += ' (Won tie-break by original card)';
+    }
+    if (outcome.stealBlockedReason === 'diff_too_big') {
+      note += ` · Steal failed (gap > ${fmtNum(NUMBER_STORM_CONFIG.stealTwoPlayerMaxDiff)})`;
+    } else if (outcome.stealBlockedReason === 'not_second') {
+      note += ' · Steal failed (must finish 2nd)';
+    }
+    return note;
+  };
 
   const getReactionFor = (playerId: string): NsReaction | null => {
     const found = reactions
@@ -74,7 +112,9 @@ export function GameTable({
       {/* Header bar: round + surprise badge */}
       <div className="relative z-10 flex items-center justify-between gap-2 mb-3">
         <div className="text-xs font-semibold text-slate-300 tabular-nums">
-          রাউন্ড {toBnNum(Math.max(1, roundNumber))}/{toBnNum(NUMBER_STORM_CONFIG.totalRounds)}
+          {isEn
+            ? `Round ${fmtNum(Math.max(1, roundNumber))}/${fmtNum(NUMBER_STORM_CONFIG.totalRounds)}`
+            : `রাউন্ড ${fmtNum(Math.max(1, roundNumber))}/${fmtNum(NUMBER_STORM_CONFIG.totalRounds)}`}
         </div>
         <div
           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold"
@@ -112,7 +152,7 @@ export function GameTable({
                   key={reaction.id}
                   className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 z-30 ns-react-float whitespace-nowrap px-2 py-0.5 rounded-full bg-[#111827]/95 border border-white/15 shadow-lg text-xs font-bold text-white"
                 >
-                  {reaction.content}
+                  {localizeReaction(reaction)}
                 </div>
               )}
 
@@ -147,12 +187,18 @@ export function GameTable({
 
               {/* Name + dan count */}
               <div className="text-[11px] font-semibold text-slate-200 max-w-[66px] truncate leading-tight">
-                {p.isMe ? `${p.name} (তুমি)` : p.name}
+                {p.isMe ? `${p.name} (${isEn ? 'You' : 'তুমি'})` : p.name}
               </div>
               <div className="inline-flex items-center gap-1 text-[10px] font-bold text-[#FBBF24] tabular-nums leading-none">
-                <span>{toBnNum(p.dan)} দান</span>
+                <span>
+                  {isEn
+                    ? `${fmtNum(p.dan)} ${p.dan === 1 ? 'trick' : 'tricks'}`
+                    : `${fmtNum(p.dan)} দান`}
+                </span>
                 {typeof p.prediction === 'number' && (
-                  <span className="text-slate-400">· প্রে:{toBnNum(p.prediction)}</span>
+                  <span className="text-slate-400">
+                    · {isEn ? 'Bid' : 'প্রে'}:{fmtNum(p.prediction)}
+                  </span>
                 )}
               </div>
             </button>
@@ -184,7 +230,7 @@ export function GameTable({
                   >
                     {isWinner && (
                       <div className="pointer-events-none absolute -top-2 z-20 text-xs font-extrabold text-[#F59E0B] ns-dan-fly tabular-nums">
-                        +{toBnNum(revealOutcome.danValue)} দান
+                        +{fmtNum(revealOutcome.danValue)} {isEn ? (revealOutcome.danValue === 1 ? 'trick' : 'tricks') : 'দান'}
                       </div>
                     )}
                     <NumberCard
@@ -196,22 +242,25 @@ export function GameTable({
                       size="sm"
                     />
                     <span className="text-[10px] font-semibold text-slate-300 max-w-[60px] truncate">
-                      {pl?.name ?? 'প্লেয়ার'}
+                      {pl?.name ?? (isEn ? 'Player' : 'প্লেয়ার')}
                     </span>
-                    {play.power && (
-                      <span
-                        className="text-[9px] font-bold leading-none"
-                        style={{ color: POWER_META[play.power].color }}
-                      >
-                        {POWER_META[play.power].name}
-                      </span>
-                    )}
+                    {play.power && (() => {
+                      const pm = getPowerMeta(play.power, lang);
+                      return (
+                        <span
+                          className="text-[9px] font-bold leading-none"
+                          style={{ color: pm.color }}
+                        >
+                          {pm.name}
+                        </span>
+                      );
+                    })()}
                   </div>
                 );
               })}
             </div>
             <p className="text-xs font-semibold text-center text-[#FCD34D] px-2 pt-1 leading-snug">
-              {revealOutcome.noteBangla}
+              {formatOutcomeNote(revealOutcome)}
             </p>
           </>
         ) : (
@@ -230,7 +279,10 @@ export function GameTable({
               )}
               {players.every((p) => !p.locked) && (
                 <div className="text-xs text-slate-400">
-                  {centerNote || 'কার্ড ফেলে লক করো — সবাই একসাথে ফ্লিপ হবে!'}
+                  {centerNote ||
+                    (isEn
+                      ? 'Drop and lock your card — everyone flips together!'
+                      : 'কার্ড ফেলে লক করো — সবাই একসাথে ফ্লিপ হবে!')}
                 </div>
               )}
             </div>

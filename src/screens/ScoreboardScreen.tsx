@@ -1,6 +1,6 @@
 import { ArrowRight, Flame, Trophy } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 import type { Player } from '../types/game';
-import { toBnNum } from '../utils/bangla';
 
 interface ScoreboardScreenProps {
   players: Player[];
@@ -19,13 +19,14 @@ export function ScoreboardScreen({
   primaryIsAward = false,
   onPrimary,
 }: ScoreboardScreenProps) {
+  const { isEn, fmtNum } = useLanguage();
   const sorted = [...players].sort((a, b) => b.score - a.score || b.totalFooled - a.totalFooled);
 
   return (
     <div className="flex-1 flex flex-col gap-5 animate-screen-in pb-4">
       <div>
         <div className="text-xs font-medium text-[#8B5CF6]">{levelLabel}</div>
-        <h2 className="mt-1 text-2xl font-bold text-white">স্কোরবোর্ড</h2>
+        <h2 className="mt-1 text-2xl font-bold text-white">{isEn ? 'Scoreboard' : 'স্কোরবোর্ড'}</h2>
         {subtitle && <p className="mt-1 text-sm text-slate-400">{subtitle}</p>}
       </div>
 
@@ -40,7 +41,7 @@ export function ScoreboardScreen({
                     : 'bg-[#111827] text-slate-400'
                 }`}
               >
-                {toBnNum(idx + 1)}
+                {fmtNum(idx + 1)}
               </span>
               <div className="min-w-0">
                 <div className="text-base font-bold text-white truncate">{p.name}</div>
@@ -55,16 +56,22 @@ export function ScoreboardScreen({
                     }
                   >
                     {p.lastDelta > 0
-                      ? `+${toBnNum(p.lastDelta)} এই লেভেলে`
+                      ? isEn
+                        ? `+${fmtNum(p.lastDelta)} this level`
+                        : `+${fmtNum(p.lastDelta)} এই লেভেলে`
                       : p.lastDelta < 0
-                        ? `−${toBnNum(Math.abs(p.lastDelta))} এই লেভেলে`
-                        : '০ এই লেভেলে'}
+                        ? isEn
+                          ? `−${fmtNum(Math.abs(p.lastDelta))} this level`
+                          : `−${fmtNum(Math.abs(p.lastDelta))} এই লেভেলে`
+                        : isEn
+                          ? '0 this level'
+                          : '০ এই লেভেলে'}
                   </span>
                   {p.streak >= 2 && (
                     <>
                       <span aria-hidden="true">·</span>
                       <span className="text-[#F59E0B] inline-flex items-center gap-0.5">
-                        <Flame className="w-3 h-3" /> স্ট্রিক {toBnNum(p.streak)}
+                        <Flame className="w-3 h-3" /> {isEn ? 'Streak' : 'স্ট্রিক'} {fmtNum(p.streak)}
                       </span>
                     </>
                   )}
@@ -73,7 +80,7 @@ export function ScoreboardScreen({
             </div>
 
             <div className="text-2xl font-bold text-white tabular-nums shrink-0">
-              {toBnNum(p.score)}
+              {fmtNum(p.score)}
             </div>
           </div>
         ))}

@@ -1,6 +1,6 @@
 import { EyeOff, Shuffle, Zap } from 'lucide-react';
-import { toBnNum } from '../../../utils/bangla';
-import { SURPRISE_META, type SurpriseType } from '../types';
+import { useLanguage } from '../../../contexts/LanguageContext';
+import { getSurpriseMeta, type SurpriseType } from '../types';
 
 interface SurpriseBannerProps {
   roundNumber: number;
@@ -15,14 +15,15 @@ export function SurpriseBanner({
   onContinue,
   waitingLabel,
 }: SurpriseBannerProps) {
-  const meta = SURPRISE_META[surprise];
+  const { lang, isEn, fmtNum } = useLanguage();
+  const meta = getSurpriseMeta(surprise, lang);
   const isSurprise = surprise !== 'normal';
 
   const renderIcon = () => {
     if (surprise === 'reverse') return <Shuffle className="w-12 h-12" />;
     if (surprise === 'double') return <Zap className="w-12 h-12 fill-current" />;
     if (surprise === 'blind') return <EyeOff className="w-12 h-12" />;
-    return <span className="text-4xl font-extrabold tabular-nums">{toBnNum(roundNumber)}</span>;
+    return <span className="text-4xl font-extrabold tabular-nums">{fmtNum(roundNumber)}</span>;
   };
 
   return (
@@ -41,7 +42,13 @@ export function SurpriseBanner({
             border: `1px solid ${meta.accent}66`,
           }}
         >
-          {isSurprise ? 'সারপ্রাইজ রাউন্ড!' : `রাউন্ড ${toBnNum(roundNumber)}`}
+          {isSurprise
+            ? isEn
+              ? 'Surprise Round!'
+              : 'সারপ্রাইজ রাউন্ড!'
+            : isEn
+              ? `Round ${fmtNum(roundNumber)}`
+              : `রাউন্ড ${fmtNum(roundNumber)}`}
         </div>
 
         <div
@@ -69,7 +76,13 @@ export function SurpriseBanner({
             className="mt-4 w-full min-h-[56px] px-8 rounded-2xl text-[#111827] font-bold text-lg shadow-xl active:scale-95 transition"
             style={{ backgroundColor: isSurprise ? meta.accent : '#8B5CF6', color: isSurprise && surprise !== 'blind' ? '#111827' : '#FFFFFF' }}
           >
-            {isSurprise ? 'খেলো!' : `রাউন্ড ${toBnNum(roundNumber)} শুরু`}
+            {isSurprise
+              ? isEn
+                ? 'Play!'
+                : 'খেলো!'
+              : isEn
+                ? `Start Round ${fmtNum(roundNumber)}`
+                : `রাউন্ড ${fmtNum(roundNumber)} শুরু`}
           </button>
         )}
       </div>

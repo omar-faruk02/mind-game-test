@@ -39,6 +39,7 @@ export interface NumberStormConfig {
   reactionDisplayMs: number;
   reactionEmojis: string[];
   reactionLines: string[];
+  reactionLinesEn: string[];
   avatarColors: string[];
   features: NumberStormFeatures;
 }
@@ -66,6 +67,7 @@ export const NUMBER_STORM_CONFIG: NumberStormConfig = {
   reactionDisplayMs: 2800,
   reactionEmojis: ['😂', '😡', '😱', '🔥'],
   reactionLines: ['ধরা খাইছো!', 'বাপরে!', 'হায়রে কপাল!', 'এটা আমার দান!'],
+  reactionLinesEn: ['Busted!', 'Whoa!', 'What luck!', "That's mine!"],
   avatarColors: ['#8B5CF6', '#22C55E', '#F59E0B', '#EC4899', '#38BDF8'],
   features: {
     cardPass: true,

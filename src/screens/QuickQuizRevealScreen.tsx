@@ -1,6 +1,6 @@
 import { ArrowRight, Flame } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 import type { L2QuestionResult, L3QuestionResult } from '../types/game';
-import { toBnNum } from '../utils/bangla';
 
 interface QuickQuizRevealScreenProps {
   levelLabel: string;
@@ -31,12 +31,14 @@ export function QuickQuizRevealScreen({
   nextLabel,
   onNext,
 }: QuickQuizRevealScreenProps) {
+  const { isEn, fmtNum } = useLanguage();
+
   return (
     <div className="flex-1 flex flex-col gap-4 animate-card-reveal pb-4">
       <div className="flex items-center justify-between text-xs text-slate-400">
         <span>{levelLabel}</span>
         <span className="tabular-nums">
-          {toBnNum(questionIndex + 1)}/{toBnNum(totalQuestions)} প্রশ্ন
+          {fmtNum(questionIndex + 1)}/{fmtNum(totalQuestions)} {isEn ? 'questions' : 'প্রশ্ন'}
         </span>
       </div>
 
@@ -44,11 +46,14 @@ export function QuickQuizRevealScreen({
         {subRule && <div className="text-xs font-semibold text-[#EF4444]">{subRule}</div>}
         <h3 className="text-xl font-bold text-white leading-snug">{promptHeading}</h3>
         <div className="mt-2 py-3 px-4 rounded-xl bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#22C55E] font-bold text-base">
-          সঠিক উত্তর: {correctOptionText}
+          {isEn ? 'Correct answer: ' : 'সঠিক উত্তর: '}
+          {correctOptionText}
         </div>
         {skippedWriterName && (
           <div className="text-xs text-slate-400 pt-1">
-            {skippedWriterName} নিজের লাইন বলে উত্তর দেয়নি।
+            {isEn
+              ? `${skippedWriterName} skipped because this is their own line.`
+              : `${skippedWriterName} নিজের লাইন বলে উত্তর দেয়নি।`}
           </div>
         )}
       </div>
@@ -60,17 +65,21 @@ export function QuickQuizRevealScreen({
               <div className="font-semibold text-white truncate">{r.playerName}</div>
               <div className="text-xs text-slate-400 flex items-center gap-1.5">
                 <span className="truncate max-w-[160px]">
-                  {r.selectedIndex === null ? 'টাইম শেষ' : options[r.selectedIndex]}
+                  {r.selectedIndex === null
+                    ? isEn
+                      ? 'Time’s up'
+                      : 'টাইম শেষ'
+                    : options[r.selectedIndex]}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className={r.correct ? 'text-[#22C55E]' : 'text-[#EF4444]'}>
-                  {r.correct ? 'সঠিক' : 'ভুল'}
+                  {r.correct ? (isEn ? 'Right' : 'সঠিক') : isEn ? 'Wrong' : 'ভুল'}
                 </span>
                 {r.streakBonus > 0 && (
                   <>
                     <span aria-hidden="true">·</span>
                     <span className="text-[#F59E0B] inline-flex items-center gap-0.5 tabular-nums">
-                      <Flame className="w-3 h-3" />+{toBnNum(r.streakBonus)}
+                      <Flame className="w-3 h-3" />+{fmtNum(r.streakBonus)}
                     </span>
                   </>
                 )}
@@ -87,10 +96,10 @@ export function QuickQuizRevealScreen({
               }`}
             >
               {r.totalPoints > 0
-                ? `+${toBnNum(r.totalPoints)}`
+                ? `+${fmtNum(r.totalPoints)}`
                 : r.totalPoints < 0
-                  ? `−${toBnNum(Math.abs(r.totalPoints))}`
-                  : '০'}
+                  ? `−${fmtNum(Math.abs(r.totalPoints))}`
+                  : fmtNum(0)}
             </div>
           </div>
         ))}
@@ -102,7 +111,16 @@ export function QuickQuizRevealScreen({
           onClick={onNext}
           className="w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-semibold text-base flex items-center justify-center gap-2 active:scale-[0.98] transition"
         >
-          <span>{nextLabel ?? (isLastQuestion ? 'স্কোরবোর্ড দেখো' : 'পরের প্রশ্ন')}</span>
+          <span>
+            {nextLabel ??
+              (isLastQuestion
+                ? isEn
+                  ? 'View Scoreboard'
+                  : 'স্কোরবোর্ড দেখো'
+                : isEn
+                  ? 'Next Question'
+                  : 'পরের প্রশ্ন')}
+          </span>
           <ArrowRight className="w-5 h-5" />
         </button>
       </div>

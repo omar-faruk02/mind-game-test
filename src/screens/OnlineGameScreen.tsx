@@ -71,8 +71,17 @@ import type {
 } from '../types/game';
 import { auth } from '../lib/firebase';
 import { playSound, vibrate } from '../utils/audio';
-import { toBnNum } from '../utils/bangla';
 import { seededShuffle } from '../utils/seededRandom';
+import { useLanguage } from '../contexts/LanguageContext';
+import {
+  getL1PromptText,
+  getL5Statement,
+  localizeL2Question,
+  localizeL4WordSet,
+  translateL3Option,
+  translateL4Word,
+  translateRoastText,
+} from '../data/i18nContent';
 import {
   applyL1RoundResult,
   applyL4RoundResult,
@@ -102,6 +111,7 @@ export function OnlineGameScreen({
   muted,
   onExitToHome,
 }: OnlineGameScreenProps) {
+  const { lang, isEn, fmtNum } = useLanguage();
   const myUid = auth.currentUser?.uid ?? '';
   const [room, setRoom] = useState<OnlineRoomDoc | null>(null);
   const [players, setPlayers] = useState<OnlinePlayerDoc[]>([]);
@@ -153,7 +163,11 @@ export function OnlineGameScreen({
       (nextRoom) => {
         if (!nextRoom) {
           clearOnlineSession();
-          setSyncError('রুমটা আর নেই বা বন্ধ হয়ে গেছে।');
+          setSyncError(
+            isEn
+              ? 'This room no longer exists or was closed.'
+              : 'রুমটা আর নেই বা বন্ধ হয়ে গেছে।'
+          );
           setLoading(false);
           return;
         }
@@ -167,7 +181,7 @@ export function OnlineGameScreen({
         setLoading(false);
       },
       () => {
-        setSyncError('রুমের সাথে কানেক্ট করা যায়নি।');
+        setSyncError(isEn ? 'Could not connect to the room.' : 'রুমের সাথে কানেক্ট করা যায়নি।');
         setLoading(false);
       }
     );
@@ -175,14 +189,17 @@ export function OnlineGameScreen({
     const unsubPlayers = subscribeToPlayers(
       roomCode,
       (list) => setPlayers(list),
-      () => setSyncError('প্লেয়ারদের তথ্য লোড করতে সমস্যা হয়েছে।')
+      () =>
+        setSyncError(
+          isEn ? 'Failed to load player list.' : 'প্লেয়ারদের তথ্য লোড করতে সমস্যা হয়েছে।'
+        )
     );
 
     return () => {
       unsubRoom();
       unsubPlayers();
     };
-  }, [roomCode, myUid]);
+  }, [roomCode, myUid, isEn]);
 
   // Low-frequency heartbeat (every 20s) + host stale watchdog (every 15s)
   useEffect(() => {
@@ -748,18 +765,31 @@ export function OnlineGameScreen({
     if (!room || !myPlayer || submitting) return;
     const clean = draftText.trim();
     const secretWord = mySecret?.l4SecretWord ?? '';
+    const displaySecret = translateL4Word(secretWord, currentL4WordSet.id, lang);
+    const sameAsSecret = (v: string) =>
+      v.toLowerCase() === secretWord.trim().toLowerCase() ||
+      v.toLowerCase() === displaySecret.trim().toLowerCase();
+
     if (!forceSkip && clean) {
       if (/\s/.test(clean)) {
-        setDraftHintError('শুধু এক শব্দের হিন্ট দাও (স্পেস ছাড়া)!');
+        setDraftHintError(
+          isEn
+            ? 'Give a single-word hint (no spaces)!'
+            : 'শুধু এক শব্দের হিন্ট দাও (স্পেস ছাড়া)!'
+        );
         return;
       }
-      if (clean.toLowerCase() === secretWord.trim().toLowerCase()) {
-        setDraftHintError('নিজের আসল শব্দটাই লেখা যাবে না!');
+      if (sameAsSecret(clean)) {
+        setDraftHintError(
+          isEn
+            ? 'You cannot write the secret word itself!'
+            : 'নিজের আসল শব্দটাই লেখা যাবে না!'
+        );
         return;
       }
     }
     setSubmitting(true);
-    const invalid = !clean || /\s/.test(clean) || clean.toLowerCase() === secretWord.trim().toLowerCase();
+    const invalid = !clean || /\s/.test(clean) || sameAsSecret(clean);
     await writeSubmission(roomCode, myUid, room.gameRound, 4, 0, 'l4_hint', {
       text: invalid ? '' : clean,
       skipped: invalid,
@@ -806,7 +836,7 @@ export function OnlineGameScreen({
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-3 text-slate-300">
         <Loader2 className="w-7 h-7 animate-spin text-[#8B5CF6]" />
-        <p className="text-sm">রুমের সাথে কানেক্ট হচ্ছে...</p>
+        <p className="text-sm">{isEn ? 'Connecting to room...' : 'রুমের সাথে কানেক্ট হচ্ছে...'}</p>
       </div>
     );
   }
@@ -814,13 +844,15 @@ export function OnlineGameScreen({
   if (syncError || !room) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-2">
-        <p className="text-base text-[#FCA5A5]">{syncError || 'রুম লোড করা যায়নি।'}</p>
+        <p className="text-base text-[#FCA5A5]">
+          {syncError || (isEn ? 'Could not load room.' : 'রুম লোড করা যায়নি।')}
+        </p>
         <button
           type="button"
           onClick={handleLeave}
           className="min-h-[50px] px-6 rounded-2xl bg-[#8B5CF6] text-white font-semibold"
         >
-          হোমে ফিরে যাও
+          {isEn ? 'Back to Home' : 'হোমে ফিরে যাও'}
         </button>
       </div>
     );
@@ -849,9 +881,13 @@ export function OnlineGameScreen({
         <div className="w-14 h-14 rounded-2xl bg-[#8B5CF6]/15 text-[#8B5CF6] flex items-center justify-center">
           <Clock className="w-7 h-7" />
         </div>
-        <h2 className="text-2xl font-bold text-white">পরের লেভেল থেকে খেলবে!</h2>
+        <h2 className="text-2xl font-bold text-white">
+          {isEn ? 'Joining next level!' : 'পরের লেভেল থেকে খেলবে!'}
+        </h2>
         <p className="text-sm text-slate-300 max-w-[290px] leading-relaxed">
-          লেভেল {toBnNum(room.level)} চলছে। তুমি পরের লেভেল ({toBnNum(myPlayer?.joinedFromLevel ?? room.level + 1)}) থেকে সবার সাথে যুক্ত হবে।
+          {isEn
+            ? `Level ${fmtNum(room.level)} is in progress. You’ll join everyone starting Level ${fmtNum(myPlayer?.joinedFromLevel ?? room.level + 1)}.`
+            : `লেভেল ${fmtNum(room.level)} চলছে। তুমি পরের লেভেল (${fmtNum(myPlayer?.joinedFromLevel ?? room.level + 1)}) থেকে সবার সাথে যুক্ত হবে।`}
         </p>
       </div>
     );
@@ -879,7 +915,9 @@ export function OnlineGameScreen({
         />
         {!isHost && (
           <p className="text-xs text-center text-slate-400 pb-2">
-            হোস্ট রি-ম্যাচ বা ওভারড্রাইভ লুপ শুরু করতে পারবে।
+            {isEn
+              ? 'Only the host can start a rematch or overdrive loop.'
+              : 'হোস্ট রি-ম্যাচ বা ওভারড্রাইভ লুপ শুরু করতে পারবে।'}
           </p>
         )}
       </div>
@@ -890,29 +928,39 @@ export function OnlineGameScreen({
   if (room.phase === 'level_intro') {
     const titles: Record<number, { title: string; desc: string; pts: string }> = {
       1: {
-        title: 'সত্যি না চাপাবাজি',
-        desc: 'সিক্রেট অর্ডার দেখে এক লাইনে সত্যি বা ব্ল্যাফ লেখো। সবাই একসাথে খেলছে!',
-        pts: 'সঠিক ভোট +১০০ · বোকা বানালে +৭৫/জন',
+        title: isEn ? 'Truth or Bluff' : 'সত্যি না চাপাবাজি',
+        desc: isEn
+          ? 'Check your secret order and write a one-line truth or bluff. Everyone plays together!'
+          : 'সিক্রেট অর্ডার দেখে এক লাইনে সত্যি বা ব্ল্যাফ লেখো। সবাই একসাথে খেলছে!',
+        pts: isEn ? 'Correct +100 · Fool someone +75/player' : 'সঠিক ভোট +১০০ · বোকা বানালে +৭৫/জন',
       },
       2: {
-        title: 'উল্টো লজিক',
-        desc: '৩টা ঝটপট প্রশ্ন, ৩০ সেকেন্ড করে। নিয়ম উল্টো — ভুলটা ধরো!',
-        pts: 'সঠিক +১০০ · ভুল/টাইম শেষ −৫০',
+        title: isEn ? 'Reverse Logic' : 'উল্টো লজিক',
+        desc: isEn
+          ? '3 rapid questions, 30s each. Inverted rules — pick the wrong one!'
+          : '৩টা ঝটপট প্রশ্ন, ৩০ সেকেন্ড করে। নিয়ম উল্টো — ভুলটা ধরো!',
+        pts: isEn ? 'Right +100 · Wrong/timeout −50' : 'সঠিক +১০০ · ভুল/টাইম শেষ −৫০',
       },
       3: {
-        title: 'রিসিট মেমোরি',
-        desc: 'L1-এ কে কোন লাইন লিখেছিল মনে রাখো! লেখক ওই প্রশ্নে ভোট দেবে না।',
-        pts: 'সঠিক +১০০ · ভুল ০',
+        title: isEn ? 'Receipt Memory' : 'রিসিট মেমোরি',
+        desc: isEn
+          ? 'Remember who wrote which L1 line! The writer sits out their own question.'
+          : 'L1-এ কে কোন লাইন লিখেছিল মনে রাখো! লেখক ওই প্রশ্নে ভোট দেবে না।',
+        pts: isEn ? 'Right +100 · Wrong 0' : 'সঠিক +১০০ · ভুল ০',
       },
       4: {
-        title: 'ডাবল ব্ল্যাফ',
-        desc: 'নিজের গোপন শব্দ দেখে এক শব্দের হিন্ট লেখো। বাকিরা অনুমান করবে।',
-        pts: 'সঠিক +১০০ · ভুল করালে +৫০/জন',
+        title: isEn ? 'Double Bluff' : 'ডাবল ব্ল্যাফ',
+        desc: isEn
+          ? 'Write a one-word hint for your secret word. Others guess which word you got.'
+          : 'নিজের গোপন শব্দ দেখে এক শব্দের হিন্ট লেখো। বাকিরা অনুমান করবে।',
+        pts: isEn ? 'Right +100 · Miss +50/player for writer' : 'সঠিক +১০০ · ভুল করালে +৫০/জন',
       },
       5: {
-        title: 'ওভারড্রাইভ',
-        desc: '৬টা সুপার ফাস্ট সত্যি/মিথ্যা কার্ড। “উল্টো!” দেখলে বিপরীত উত্তর!',
-        pts: 'সঠিক +৫০ · ভুল/টাইম শেষ −২৫',
+        title: isEn ? 'Overdrive' : 'ওভারড্রাইভ',
+        desc: isEn
+          ? '6 fast True/False cards. On “Flipped!” pick the opposite answer!'
+          : '৬টা সুপার ফাস্ট সত্যি/মিথ্যা কার্ড। “উল্টো!” দেখলে বিপরীত উত্তর!',
+        pts: isEn ? 'Right +50 · Wrong/timeout −25' : 'সঠিক +৫০ · ভুল/টাইম শেষ −২৫',
       },
     };
     const info = titles[room.level];
@@ -920,14 +968,15 @@ export function OnlineGameScreen({
       <div className="flex-1 flex flex-col justify-between py-6 animate-screen-in">
         <div className="my-auto text-center flex flex-col items-center gap-3">
           <div className="text-sm font-semibold text-[#8B5CF6]">
-            লেভেল {toBnNum(room.level)} · ৫ এর মধ্যে
+            {isEn ? `Level ${fmtNum(room.level)} · of 5` : `লেভেল ${fmtNum(room.level)} · ৫ এর মধ্যে`}
           </div>
           <h2 className="text-4xl font-bold text-white">{info.title}</h2>
           <p className="text-base text-slate-300 max-w-[300px] leading-relaxed">{info.desc}</p>
           <div className="text-xs font-medium text-[#22C55E] pt-1">{info.pts}</div>
           {room.overdrive && (
             <div className="text-xs font-semibold text-[#F59E0B] inline-flex items-center gap-1">
-              <Zap className="w-3.5 h-3.5" /> ওভারড্রাইভ · টাইমার ২০% দ্রুত
+              <Zap className="w-3.5 h-3.5" />{' '}
+              {isEn ? 'Overdrive · 20% faster timers' : 'ওভারড্রাইভ · টাইমার ২০% দ্রুত'}
             </div>
           )}
         </div>
@@ -937,11 +986,11 @@ export function OnlineGameScreen({
             onClick={handleHostStartLevel}
             className="w-full min-h-[56px] rounded-2xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-semibold text-lg active:scale-[0.98] transition"
           >
-            লেভেল {toBnNum(room.level)} শুরু করো
+            {isEn ? `Start Level ${fmtNum(room.level)}` : `লেভেল ${fmtNum(room.level)} শুরু করো`}
           </button>
         ) : (
           <div className="w-full min-h-[54px] rounded-2xl bg-[#1F2937] text-slate-300 text-sm font-medium flex items-center justify-center">
-            হোস্ট শুরু করার অপেক্ষায়...
+            {isEn ? 'Waiting for host to start...' : 'হোস্ট শুরু করার অপেক্ষায়...'}
           </div>
         )}
       </div>
@@ -957,7 +1006,9 @@ export function OnlineGameScreen({
       </div>
       <h3 className="text-2xl font-bold text-white">{label}</h3>
       <p className="text-sm text-slate-400 tabular-nums">
-        লক করেছে: {toBnNum(lockedCount)}/{toBnNum(activePlayers.length)} জন
+        {isEn
+          ? `Locked in: ${fmtNum(lockedCount)}/${fmtNum(activePlayers.length)}`
+          : `লক করেছে: ${fmtNum(lockedCount)}/${fmtNum(activePlayers.length)} জন`}
       </p>
       <div className="w-full max-w-[300px]">
         <ServerTimerBar
@@ -985,14 +1036,18 @@ export function OnlineGameScreen({
   // --- POWER PICK ---
   if (room.phase === 'power_pick') {
     if (myPlayer?.locked) {
-      return LockedWaitCard('তোমার পাওয়ার কার্ড লক হয়েছে!');
+      return LockedWaitCard(isEn ? 'Power card locked!' : 'তোমার পাওয়ার কার্ড লক হয়েছে!');
     }
     return (
       <div className="flex-1 flex flex-col gap-5 animate-screen-in pb-4">
         <div>
-          <h2 className="text-2xl font-bold text-white">একটা পাওয়ার কার্ড বাছো</h2>
+          <h2 className="text-2xl font-bold text-white">
+            {isEn ? 'Pick a power card' : 'একটা পাওয়ার কার্ড বাছো'}
+          </h2>
           <p className="mt-1 text-sm text-slate-400">
-            L4 বা L5-এ ১বার, রিভিলের আগে ব্যবহার করা যাবে।
+            {isEn
+              ? 'Use once in L4 or L5 before reveal.'
+              : 'L4 বা L5-এ ১বার, রিভিলের আগে ব্যবহার করা যাবে।'}
           </p>
         </div>
         <button
@@ -1006,8 +1061,12 @@ export function OnlineGameScreen({
         >
           <Shield className="w-7 h-7 text-[#22C55E] shrink-0 mt-0.5" />
           <div>
-            <div className="text-lg font-bold text-white">শিল্ড</div>
-            <p className="text-sm text-slate-300 mt-1">ভুল হলেও পয়েন্ট কাটে না, স্ট্রিকও থাকে!</p>
+            <div className="text-lg font-bold text-white">{isEn ? 'Shield' : 'শিল্ড'}</div>
+            <p className="text-sm text-slate-300 mt-1">
+              {isEn
+                ? 'Protects points and streak even if you miss!'
+                : 'ভুল হলেও পয়েন্ট কাটে না, স্ট্রিকও থাকে!'}
+            </p>
           </div>
         </button>
         <button
@@ -1021,8 +1080,12 @@ export function OnlineGameScreen({
         >
           <ArrowLeftRight className="w-7 h-7 text-[#F59E0B] shrink-0 mt-0.5" />
           <div>
-            <div className="text-lg font-bold text-white">রিভার্স</div>
-            <p className="text-sm text-slate-300 mt-1">ভুল উত্তর সঠিক হবে, সঠিকটা ভুল!</p>
+            <div className="text-lg font-bold text-white">{isEn ? 'Reverse' : 'রিভার্স'}</div>
+            <p className="text-sm text-slate-300 mt-1">
+              {isEn
+                ? 'Flips your result — wrong becomes right, right becomes wrong!'
+                : 'ভুল উত্তর সঠিক হবে, সঠিকটা ভুল!'}
+            </p>
           </div>
         </button>
         <button
@@ -1031,7 +1094,7 @@ export function OnlineGameScreen({
           onClick={submitPowerPick}
           className="mt-auto w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] disabled:bg-[#1F2937] disabled:text-slate-500 text-white font-semibold"
         >
-          লক করো
+          {isEn ? 'Lock In' : 'লক করো'}
         </button>
       </div>
     );
@@ -1040,11 +1103,18 @@ export function OnlineGameScreen({
   // --- SECRET PHASE ---
   if (room.phase === 'secret') {
     if (myPlayer?.locked) {
-      return LockedWaitCard('লক হয়ে গেছে! বাকিদের অপেক্ষায়...');
+      return LockedWaitCard(
+        isEn ? 'Locked in! Waiting for others...' : 'লক হয়ে গেছে! বাকিদের অপেক্ষায়...'
+      );
     }
 
     if (room.level === 1) {
       const order = mySecret?.l1Order === 'bluff' ? 'bluff' : 'truth';
+      const promptDisplay = mySecret
+        ? getL1PromptText(mySecret.l1PromptId, mySecret.l1PromptText ?? '', lang)
+        : isEn
+          ? 'Loading...'
+          : 'লোড হচ্ছে...';
       return (
         <div className="flex-1 flex flex-col gap-4 animate-screen-in pb-4">
           <ServerTimerBar
@@ -1058,31 +1128,41 @@ export function OnlineGameScreen({
             }}
           />
           <div className="bg-[#1F2937] rounded-2xl p-4">
-            <div className="text-xs text-slate-400">তোমার প্রশ্ন</div>
-            <p className="mt-1 text-lg font-semibold text-white">
-              {mySecret?.l1PromptText ?? 'লোড হচ্ছে...'}
-            </p>
+            <div className="text-xs text-slate-400">{isEn ? 'Your prompt' : 'তোমার প্রশ্ন'}</div>
+            <p className="mt-1 text-lg font-semibold text-white">{promptDisplay}</p>
           </div>
-          <HoldToReveal muted={muted} compact buttonLabel="চেপে ধরে অর্ডার দেখো">
+          <HoldToReveal
+            muted={muted}
+            compact
+            buttonLabel={isEn ? 'Hold to reveal order' : 'চেপে ধরে অর্ডার দেখো'}
+          >
             <div
               className={`py-2.5 rounded-xl text-center font-bold text-xl ${
                 order === 'truth' ? 'bg-[#22C55E]/15 text-[#22C55E]' : 'bg-[#EF4444]/15 text-[#EF4444]'
               }`}
             >
-              {order === 'truth' ? 'সত্যি বলো!' : 'ব্ল্যাফ মারো!'}
+              {order === 'truth'
+                ? isEn
+                  ? 'Tell the Truth!'
+                  : 'সত্যি বলো!'
+                : isEn
+                  ? 'Bluff!'
+                  : 'ব্ল্যাফ মারো!'}
             </div>
           </HoldToReveal>
           <div className="flex flex-col gap-1">
             <div className="flex justify-between text-xs text-slate-400 px-1 tabular-nums">
-              <span>এক লাইনে উত্তর</span>
-              <span>{toBnNum(draftText.length)}/৮০</span>
+              <span>{isEn ? 'One-line answer' : 'এক লাইনে উত্তর'}</span>
+              <span>
+                {fmtNum(draftText.length)}/{fmtNum(80)}
+              </span>
             </div>
             <textarea
               rows={3}
               maxLength={80}
               value={draftText}
               onChange={(e) => setDraftText(e.target.value.slice(0, 80))}
-              placeholder="এখানে লেখো..."
+              placeholder={isEn ? 'Type here...' : 'এখানে লেখো...'}
               className="w-full p-4 rounded-2xl bg-[#1F2937] text-white outline-none border border-white/[0.08] focus:border-[#8B5CF6] resize-none"
             />
           </div>
@@ -1093,13 +1173,22 @@ export function OnlineGameScreen({
             className="mt-auto w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] text-white font-semibold flex items-center justify-center gap-2"
           >
             <Lock className="w-5 h-5" />
-            <span>{draftText.trim() ? 'উত্তর লক করো' : 'স্কিপ করে লক করো'}</span>
+            <span>
+              {draftText.trim()
+                ? isEn
+                  ? 'Lock Answer'
+                  : 'উত্তর লক করো'
+                : isEn
+                  ? 'Skip & Lock'
+                  : 'স্কিপ করে লক করো'}
+            </span>
           </button>
         </div>
       );
     }
 
     if (room.level === 2 && currentL2Question) {
+      const localQ = localizeL2Question(currentL2Question, lang);
       return (
         <div className="flex-1 flex flex-col gap-4 animate-screen-in pb-4">
           <ServerTimerBar
@@ -1113,11 +1202,11 @@ export function OnlineGameScreen({
             }}
           />
           <div className="bg-[#1F2937] rounded-2xl p-5 border border-[#EF4444]/40 text-center">
-            <div className="text-sm font-bold text-[#EF4444]">{currentL2Question.rule}</div>
-            <h3 className="mt-2 text-2xl font-bold text-white">{currentL2Question.prompt}</h3>
+            <div className="text-sm font-bold text-[#EF4444]">{localQ.rule}</div>
+            <h3 className="mt-2 text-2xl font-bold text-white">{localQ.prompt}</h3>
           </div>
           <div className="flex flex-col gap-3">
-            {currentL2Question.options.map((opt, idx) => (
+            {localQ.options.map((opt, idx) => (
               <button
                 key={idx}
                 type="button"
@@ -1126,7 +1215,7 @@ export function OnlineGameScreen({
                 className="w-full min-h-[56px] px-4 rounded-2xl bg-[#1F2937] border border-white/[0.08] text-white font-semibold text-lg text-left flex items-center gap-3 active:scale-[0.98]"
               >
                 <span className="w-8 h-8 rounded-xl bg-[#111827] text-[#8B5CF6] text-sm font-bold flex items-center justify-center tabular-nums">
-                  {toBnNum(idx + 1)}
+                  {fmtNum(idx + 1)}
                 </span>
                 <span>{opt}</span>
               </button>
@@ -1139,12 +1228,16 @@ export function OnlineGameScreen({
     if (room.level === 3) {
       const targetUid = room.l3TargetIds?.[room.step];
       if (targetUid === myUid) {
-        return LockedWaitCard('এটা তোমার নিজের লাইন — অন্যরা অনুমান করছে!');
+        return LockedWaitCard(
+          isEn
+            ? 'This is your own line — others are guessing!'
+            : 'এটা তোমার নিজের লাইন — অন্যরা অনুমান করছে!'
+        );
       }
       if (!currentL3Question) {
         return (
           <div className="flex-1 flex items-center justify-center text-slate-400">
-            প্রশ্ন তৈরি হচ্ছে...
+            {isEn ? 'Preparing question...' : 'প্রশ্ন তৈরি হচ্ছে...'}
           </div>
         );
       }
@@ -1162,7 +1255,18 @@ export function OnlineGameScreen({
           />
           <div className="bg-[#1F2937] rounded-2xl p-4 text-center">
             <h3 className="text-xl font-bold text-white">
-              L1-এ <span className="text-[#8B5CF6]">{currentL3Question.targetPlayerName}</span> কোন লাইন লিখেছিল?
+              {isEn ? (
+                <>
+                  Which line did{' '}
+                  <span className="text-[#8B5CF6]">{currentL3Question.targetPlayerName}</span> write
+                  in L1?
+                </>
+              ) : (
+                <>
+                  L1-এ <span className="text-[#8B5CF6]">{currentL3Question.targetPlayerName}</span>{' '}
+                  কোন লাইন লিখেছিল?
+                </>
+              )}
             </h3>
           </div>
           <div className="flex flex-col gap-2.5">
@@ -1174,7 +1278,7 @@ export function OnlineGameScreen({
                 onClick={() => submitQuizAnswer(3, idx)}
                 className="w-full min-h-[56px] p-4 rounded-2xl bg-[#1F2937] border border-white/[0.08] text-white text-left leading-snug active:scale-[0.98]"
               >
-                “{opt}”
+                “{translateL3Option(opt, lang)}”
               </button>
             ))}
           </div>
@@ -1183,6 +1287,10 @@ export function OnlineGameScreen({
     }
 
     if (room.level === 4) {
+      const localL4Set = localizeL4WordSet(currentL4WordSet, lang);
+      const displaySecret = mySecret?.l4SecretWord
+        ? translateL4Word(mySecret.l4SecretWord, currentL4WordSet.id, lang)
+        : '...';
       return (
         <div className="flex-1 flex flex-col gap-4 animate-screen-in pb-4">
           <ServerTimerBar
@@ -1196,16 +1304,18 @@ export function OnlineGameScreen({
             }}
           />
           <div className="grid grid-cols-2 gap-2">
-            {currentL4WordSet.words.map((w) => (
+            {localL4Set.words.map((w) => (
               <div key={w} className="py-2.5 rounded-xl bg-[#1F2937] text-center text-sm font-semibold text-slate-200">
                 {w}
               </div>
             ))}
           </div>
-          <HoldToReveal muted={muted} compact buttonLabel="চেপে ধরে নিজের শব্দ দেখো">
-            <div className="text-center text-2xl font-bold text-white">
-              {mySecret?.l4SecretWord ?? '...'}
-            </div>
+          <HoldToReveal
+            muted={muted}
+            compact
+            buttonLabel={isEn ? 'Hold to see your word' : 'চেপে ধরে নিজের শব্দ দেখো'}
+          >
+            <div className="text-center text-2xl font-bold text-white">{displaySecret}</div>
           </HoldToReveal>
           <input
             type="text"
@@ -1215,7 +1325,7 @@ export function OnlineGameScreen({
               setDraftHintError('');
               setDraftText(e.target.value);
             }}
-            placeholder="এক শব্দের হিন্ট লেখো"
+            placeholder={isEn ? 'Write a one-word hint' : 'এক শব্দের হিন্ট লেখো'}
             className="w-full min-h-[54px] px-4 rounded-2xl bg-[#1F2937] text-white text-lg border border-white/[0.08] focus:border-[#8B5CF6] outline-none"
           />
           {draftHintError && <p className="text-xs text-[#FCA5A5]">{draftHintError}</p>}
@@ -1225,7 +1335,7 @@ export function OnlineGameScreen({
             onClick={() => submitL4Hint(false)}
             className="mt-auto w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] text-white font-semibold"
           >
-            হিন্ট লক করো
+            {isEn ? 'Lock Hint' : 'হিন্ট লক করো'}
           </button>
         </div>
       );
@@ -1234,6 +1344,9 @@ export function OnlineGameScreen({
     if (room.level === 5 && currentL5Card) {
       const availCard: PowerCard =
         myPlayer && !myPlayer.powerCardUsed ? myPlayer.powerCard : 'none';
+      const cardLabel =
+        availCard === 'shield' ? (isEn ? 'Shield' : 'শিল্ড') : isEn ? 'Reverse' : 'রিভার্স';
+      const displayStatement = getL5Statement(currentL5Card.id, currentL5Card.statement, lang);
       return (
         <div className="flex-1 flex flex-col justify-between gap-4 animate-screen-in pb-4">
           <ServerTimerBar
@@ -1256,12 +1369,10 @@ export function OnlineGameScreen({
             {currentL5Card.inverted && (
               <div className="inline-flex items-center gap-1.5 text-lg font-bold text-[#EF4444]">
                 <RotateCcw className="w-5 h-5" />
-                <span>উল্টো! বিপরীত উত্তর দাও</span>
+                <span>{isEn ? 'Flipped! Pick the opposite' : 'উল্টো! বিপরীত উত্তর দাও'}</span>
               </div>
             )}
-            <h3 className="text-2xl font-bold text-white leading-snug">
-              {currentL5Card.statement}
-            </h3>
+            <h3 className="text-2xl font-bold text-white leading-snug">{displayStatement}</h3>
           </div>
           {availCard !== 'none' && (
             <button
@@ -1276,7 +1387,15 @@ export function OnlineGameScreen({
               }`}
             >
               {availCard === 'shield' ? <Shield className="w-4 h-4" /> : <ArrowLeftRight className="w-4 h-4" />}
-              <span>{l5UsePower ? 'এই কার্ডে চালু আছে' : `${availCard === 'shield' ? 'শিল্ড' : 'রিভার্স'} ব্যবহার করো`}</span>
+              <span>
+                {l5UsePower
+                  ? isEn
+                    ? `${cardLabel} armed on this card`
+                    : 'এই কার্ডে চালু আছে'
+                  : isEn
+                    ? `Use ${cardLabel}`
+                    : `${cardLabel} ব্যবহার করো`}
+              </span>
             </button>
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -1286,7 +1405,7 @@ export function OnlineGameScreen({
               onClick={() => submitL5Answer(true)}
               className="min-h-[72px] rounded-2xl bg-[#22C55E] text-[#052E16] font-bold text-xl"
             >
-              সত্যি
+              {isEn ? 'True' : 'সত্যি'}
             </button>
             <button
               type="button"
@@ -1294,7 +1413,7 @@ export function OnlineGameScreen({
               onClick={() => submitL5Answer(false)}
               className="min-h-[72px] rounded-2xl bg-[#EF4444] text-white font-bold text-xl"
             >
-              মিথ্যা
+              {isEn ? 'False' : 'মিথ্যা'}
             </button>
           </div>
         </div>
@@ -1305,13 +1424,17 @@ export function OnlineGameScreen({
   // --- VOTE PHASE (L1 & L4) ---
   if (room.phase === 'vote') {
     if (myPlayer?.locked) {
-      return LockedWaitCard('ভোট লক হয়েছে! সবার অপেক্ষায়...');
+      return LockedWaitCard(
+        isEn ? 'Vote locked! Waiting for everyone...' : 'ভোট লক হয়েছে! সবার অপেক্ষায়...'
+      );
     }
     const targets = voteTargets.filter((t) => t.ownerUid !== myUid);
     const nameMap = new Map(players.map((p) => [p.uid, p.name]));
     const allPicked = targets.length > 0 && targets.every((t) => Boolean(draftVotes[t.ownerUid]));
     const availCard: PowerCard =
       room.level === 4 && myPlayer && !myPlayer.powerCardUsed ? myPlayer.powerCard : 'none';
+    const cardLabel =
+      availCard === 'shield' ? (isEn ? 'Shield' : 'শিল্ড') : isEn ? 'Reverse' : 'রিভার্স';
 
     return (
       <div className="flex-1 flex flex-col gap-4 animate-screen-in pb-4">
@@ -1332,7 +1455,9 @@ export function OnlineGameScreen({
               <div key={t.ownerUid} className="bg-[#1F2937] rounded-2xl p-4 flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs text-slate-400">{nameMap.get(t.ownerUid) ?? 'প্লেয়ার'}</div>
+                    <div className="text-xs text-slate-400">
+                      {nameMap.get(t.ownerUid) ?? (isEn ? 'Player' : 'প্লেয়ার')}
+                    </div>
                     <p className="text-lg font-bold text-white">“{t.text}”</p>
                   </div>
                   {availCard !== 'none' && (
@@ -1347,11 +1472,7 @@ export function OnlineGameScreen({
                           : 'bg-[#111827] text-slate-300 border-white/[0.12]'
                       }`}
                     >
-                      {armedPowerTarget === t.ownerUid
-                        ? 'চালু'
-                        : availCard === 'shield'
-                          ? 'শিল্ড'
-                          : 'রিভার্স'}
+                      {armedPowerTarget === t.ownerUid ? (isEn ? 'Active' : 'চালু') : cardLabel}
                     </button>
                   )}
                 </div>
@@ -1367,7 +1488,7 @@ export function OnlineGameScreen({
                           : 'bg-[#111827] text-[#22C55E] border-[#22C55E]/35'
                       }`}
                     >
-                      সত্যি
+                      {isEn ? 'Truth' : 'সত্যি'}
                     </button>
                     <button
                       type="button"
@@ -1378,7 +1499,7 @@ export function OnlineGameScreen({
                           : 'bg-[#111827] text-[#EF4444] border-[#EF4444]/35'
                       }`}
                     >
-                      ব্ল্যাফ
+                      {isEn ? 'Bluff' : 'ব্ল্যাফ'}
                     </button>
                   </div>
                 ) : (
@@ -1395,7 +1516,7 @@ export function OnlineGameScreen({
                         }`}
                       >
                         {picked === w && <Check className="w-4 h-4" />}
-                        <span>{w}</span>
+                        <span>{translateL4Word(w, currentL4WordSet.id, lang)}</span>
                       </button>
                     ))}
                   </div>
@@ -1410,7 +1531,13 @@ export function OnlineGameScreen({
           onClick={() => (room.level === 1 ? submitL1Votes() : submitL4Guesses())}
           className="mt-auto w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] disabled:bg-[#1F2937] disabled:text-slate-500 text-white font-semibold"
         >
-          {targets.length === 0 ? 'এগিয়ে যাও' : 'ভোট লক করো'}
+          {targets.length === 0
+            ? isEn
+              ? 'Continue'
+              : 'এগিয়ে যাও'
+            : isEn
+              ? 'Lock Votes'
+              : 'ভোট লক করো'}
         </button>
       </div>
     );
@@ -1425,19 +1552,21 @@ export function OnlineGameScreen({
           onClick={handleHostNextFromReveal}
           className="mt-auto w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] text-white font-semibold flex items-center justify-center gap-2"
         >
-          <span>এগিয়ে যাও</span>
+          <span>{isEn ? 'Continue' : 'এগিয়ে যাও'}</span>
           <ArrowRight className="w-5 h-5" />
         </button>
       ) : (
         <div className="mt-auto w-full min-h-[50px] rounded-2xl bg-[#1F2937] text-slate-400 text-sm flex items-center justify-center">
-          হোস্ট পরের ধাপে নেবে...
+          {isEn ? 'Host will move to next step...' : 'হোস্ট পরের ধাপে নেবে...'}
         </div>
       );
 
     if (room.level === 1 && l1Reveal) {
       return (
         <div className="flex-1 flex flex-col gap-3 animate-card-reveal pb-4">
-          <h3 className="text-xl font-bold text-white">L1 রিভিল ও রোস্ট</h3>
+          <h3 className="text-xl font-bold text-white">
+            {isEn ? 'L1 Reveal & Roast' : 'L1 রিভিল ও রোস্ট'}
+          </h3>
           {l1Reveal.items.map((item) => (
             <div key={item.submission.playerId} className="bg-[#1F2937] rounded-2xl p-4 flex flex-col gap-2">
               <div className="flex items-center justify-between">
@@ -1448,20 +1577,26 @@ export function OnlineGameScreen({
                   }`}
                 >
                   {item.submission.skipped
-                    ? 'স্কিপ'
+                    ? isEn
+                      ? 'Skipped'
+                      : 'স্কিপ'
                     : item.submission.secretOrder === 'truth'
-                      ? 'সত্যি'
-                      : 'ব্ল্যাফ'}
+                      ? isEn
+                        ? 'Truth'
+                        : 'সত্যি'
+                      : isEn
+                        ? 'Bluff'
+                        : 'ব্ল্যাফ'}
                 </span>
               </div>
               {!item.submission.skipped && (
                 <p className="text-sm text-slate-200">“{item.submission.line}”</p>
               )}
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-[#F59E0B]">{item.roast}</span>
+                <span className="text-[#F59E0B]">{translateRoastText(item.roast, lang)}</span>
                 {item.writerPoints > 0 && (
                   <span className="font-bold text-[#22C55E] tabular-nums shrink-0">
-                    +{toBnNum(item.writerPoints)}
+                    +{fmtNum(item.writerPoints)}
                   </span>
                 )}
               </div>
@@ -1476,7 +1611,7 @@ export function OnlineGameScreen({
                           : 'bg-[#EF4444]/15 text-[#EF4444]'
                       }`}
                     >
-                      {vr.voterName}: {vr.totalPoints > 0 ? `+${toBnNum(vr.totalPoints)}` : '০'}
+                      {vr.voterName}: {vr.totalPoints > 0 ? `+${fmtNum(vr.totalPoints)}` : fmtNum(0)}
                     </span>
                   ))}
                 </div>
@@ -1491,20 +1626,26 @@ export function OnlineGameScreen({
     if (room.level === 4 && l4Reveal) {
       return (
         <div className="flex-1 flex flex-col gap-3 animate-card-reveal pb-4">
-          <h3 className="text-xl font-bold text-white">L4 ডাবল ব্ল্যাফ রিভিল</h3>
+          <h3 className="text-xl font-bold text-white">
+            {isEn ? 'L4 Double Bluff Reveal' : 'L4 ডাবল ব্ল্যাফ রিভিল'}
+          </h3>
           {l4Reveal.items.map((item) => (
             <div key={item.submission.playerId} className="bg-[#1F2937] rounded-2xl p-4 flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-white">{item.writerName}</span>
                 <span className="text-sm font-bold text-[#22C55E] tabular-nums">
-                  {item.writerPoints > 0 ? `+${toBnNum(item.writerPoints)}` : '০'}
+                  {item.writerPoints > 0 ? `+${fmtNum(item.writerPoints)}` : fmtNum(0)}
                 </span>
               </div>
               <div className="text-xs text-slate-300">
-                শব্দ: <strong>{item.submission.secretWord}</strong> · হিন্ট: “{item.submission.hint || '—'}”
+                {isEn ? 'Word: ' : 'শব্দ: '}
+                <strong>{translateL4Word(item.submission.secretWord, currentL4WordSet.id, lang)}</strong> ·{' '}
+                {isEn ? 'Hint: ' : 'হিন্ট: '}“{item.submission.hint || '—'}”
               </div>
               {item.allWrongException && (
-                <div className="text-xs text-[#F59E0B]">সবাই ভুল করেছে — তাই ০!</div>
+                <div className="text-xs text-[#F59E0B]">
+                  {isEn ? 'Everyone missed — so 0 pts!' : 'সবাই ভুল করেছে — তাই ০!'}
+                </div>
               )}
             </div>
           ))}
@@ -1520,35 +1661,60 @@ export function OnlineGameScreen({
           ? l3Reveal?.rows
           : l5Reveal?.rows;
 
-    const correctBanner =
-      room.level === 2 && l2Reveal
-        ? {
-            heading: l2Reveal.question.prompt,
-            note: l2Reveal.question.rule,
-            answer: l2Reveal.question.options[l2Reveal.question.correctIndex],
-          }
-        : room.level === 3 && l3Reveal
-          ? {
-              heading: `L1-এ ${l3Reveal.question.targetPlayerName} কী লিখেছিল?`,
-              note: `${l3Reveal.question.targetPlayerName} ভোট দেয়নি`,
-              answer: l3Reveal.question.options[l3Reveal.question.correctIndex],
-            }
-          : room.level === 5 && l5Reveal
-            ? {
-                heading: l5Reveal.card.statement,
-                note: l5Reveal.card.inverted ? 'উল্টো কার্ড ছিল!' : 'সোজা সত্যি/মিথ্যা',
-                answer: l5Reveal.expectedAnswer ? 'সত্যি' : 'মিথ্যা',
-              }
-            : null;
+    const correctBanner = (() => {
+      if (room.level === 2 && l2Reveal) {
+        const localQ = localizeL2Question(l2Reveal.question, lang);
+        return {
+          heading: localQ.prompt,
+          note: localQ.rule,
+          answer: localQ.options[localQ.correctIndex],
+        };
+      }
+      if (room.level === 3 && l3Reveal) {
+        const rawAns = l3Reveal.question.options[l3Reveal.question.correctIndex];
+        return {
+          heading: isEn
+            ? `What did ${l3Reveal.question.targetPlayerName} write in L1?`
+            : `L1-এ ${l3Reveal.question.targetPlayerName} কী লিখেছিল?`,
+          note: isEn
+            ? `${l3Reveal.question.targetPlayerName} sat out`
+            : `${l3Reveal.question.targetPlayerName} ভোট দেয়নি`,
+          answer: translateL3Option(rawAns, lang),
+        };
+      }
+      if (room.level === 5 && l5Reveal) {
+        return {
+          heading: getL5Statement(l5Reveal.card.id, l5Reveal.card.statement, lang),
+          note: l5Reveal.card.inverted
+            ? isEn
+              ? 'Flipped card!'
+              : 'উল্টো কার্ড ছিল!'
+            : isEn
+              ? 'Straight True/False'
+              : 'সোজা সত্যি/মিথ্যা',
+          answer: l5Reveal.expectedAnswer
+            ? isEn
+              ? 'True'
+              : 'সত্যি'
+            : isEn
+              ? 'False'
+              : 'মিথ্যা',
+        };
+      }
+      return null;
+    })();
 
     return (
       <div className="flex-1 flex flex-col gap-4 animate-card-reveal pb-4">
-        <h3 className="text-xl font-bold text-white">ফলাফল</h3>
+        <h3 className="text-xl font-bold text-white">{isEn ? 'Results' : 'ফলাফল'}</h3>
         {correctBanner && (
           <div className="bg-[#1F2937] rounded-2xl p-4 flex flex-col gap-1.5 border border-white/[0.06]">
             <div className="text-xs font-semibold text-[#F59E0B]">{correctBanner.note}</div>
             <div className="text-base font-bold text-white">{correctBanner.heading}</div>
-            <div className="text-sm font-bold text-[#22C55E]">সঠিক: {correctBanner.answer}</div>
+            <div className="text-sm font-bold text-[#22C55E]">
+              {isEn ? 'Correct: ' : 'সঠিক: '}
+              {correctBanner.answer}
+            </div>
           </div>
         )}
         <div className="bg-[#1F2937] rounded-2xl divide-y divide-white/[0.06] px-4">
@@ -1561,10 +1727,10 @@ export function OnlineGameScreen({
                 }`}
               >
                 {r.totalPoints > 0
-                  ? `+${toBnNum(r.totalPoints)}`
+                  ? `+${fmtNum(r.totalPoints)}`
                   : r.totalPoints < 0
-                    ? `−${toBnNum(Math.abs(r.totalPoints))}`
-                    : '০'}
+                    ? `−${fmtNum(Math.abs(r.totalPoints))}`
+                    : fmtNum(0)}
               </span>
             </div>
           ))}
@@ -1579,15 +1745,19 @@ export function OnlineGameScreen({
   return (
     <div className="flex-1 flex flex-col gap-4 animate-screen-in pb-4">
       <div>
-        <div className="text-xs font-medium text-[#8B5CF6]">লেভেল {toBnNum(room.level)} শেষ</div>
-        <h2 className="mt-1 text-2xl font-bold text-white">লাইভ স্কোরবোর্ড</h2>
+        <div className="text-xs font-medium text-[#8B5CF6]">
+          {isEn ? `Level ${fmtNum(room.level)} Complete` : `লেভেল ${fmtNum(room.level)} শেষ`}
+        </div>
+        <h2 className="mt-1 text-2xl font-bold text-white">
+          {isEn ? 'Live Scoreboard' : 'লাইভ স্কোরবোর্ড'}
+        </h2>
       </div>
       <div className="bg-[#1F2937] rounded-2xl divide-y divide-white/[0.07] px-4">
         {sorted.map((p, idx) => (
           <div key={p.uid} className="py-3.5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span className="w-8 h-8 rounded-xl bg-[#111827] text-slate-300 font-bold text-sm flex items-center justify-center tabular-nums">
-                {toBnNum(idx + 1)}
+                {fmtNum(idx + 1)}
               </span>
               <div className="min-w-0">
                 <div className="font-bold text-white truncate flex items-center gap-1.5">
@@ -1605,23 +1775,29 @@ export function OnlineGameScreen({
                     }
                   >
                     {p.lastDelta > 0
-                      ? `+${toBnNum(p.lastDelta)} এই লেভেলে`
+                      ? isEn
+                        ? `+${fmtNum(p.lastDelta)} this level`
+                        : `+${fmtNum(p.lastDelta)} এই লেভেলে`
                       : p.lastDelta < 0
-                        ? `−${toBnNum(Math.abs(p.lastDelta))} এই লেভেলে`
-                        : '০ এই লেভেলে'}
+                        ? isEn
+                          ? `−${fmtNum(Math.abs(p.lastDelta))} this level`
+                          : `−${fmtNum(Math.abs(p.lastDelta))} এই লেভেলে`
+                        : isEn
+                          ? '0 this level'
+                          : '০ এই লেভেলে'}
                   </span>
                   {p.streak >= 2 && (
                     <>
                       <span className="text-slate-600" aria-hidden="true">·</span>
                       <span className="text-[#F59E0B] inline-flex items-center gap-0.5">
-                        <Flame className="w-3 h-3" /> স্ট্রিক {toBnNum(p.streak)}
+                        <Flame className="w-3 h-3" /> {isEn ? 'Streak' : 'স্ট্রিক'} {fmtNum(p.streak)}
                       </span>
                     </>
                   )}
                 </div>
               </div>
             </div>
-            <div className="text-xl font-bold text-white tabular-nums">{toBnNum(p.score)}</div>
+            <div className="text-xl font-bold text-white tabular-nums">{fmtNum(p.score)}</div>
           </div>
         ))}
       </div>
@@ -1632,11 +1808,21 @@ export function OnlineGameScreen({
           className="mt-auto w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] text-white font-semibold flex items-center justify-center gap-2"
         >
           {room.level === 5 ? <Trophy className="w-5 h-5" /> : <ArrowRight className="w-5 h-5" />}
-          <span>{room.level === 5 ? 'ফাইনাল অ্যাওয়ার্ড দেখাও' : 'পরের লেভেলে যাও'}</span>
+          <span>
+            {room.level === 5
+              ? isEn
+                ? 'Show Final Awards'
+                : 'ফাইনাল অ্যাওয়ার্ড দেখাও'
+              : isEn
+                ? 'Next Level'
+                : 'পরের লেভেলে যাও'}
+          </span>
         </button>
       ) : (
         <div className="mt-auto w-full min-h-[50px] rounded-2xl bg-[#1F2937] text-slate-400 text-sm flex items-center justify-center">
-          হোস্ট পরের লেভেল শুরু করার অপেক্ষায়...
+          {isEn
+            ? 'Waiting for host to start next level...'
+            : 'হোস্ট পরের লেভেল শুরু করার অপেক্ষায়...'}
         </div>
       )}
     </div>

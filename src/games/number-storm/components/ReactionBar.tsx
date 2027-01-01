@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLanguage } from '../../../contexts/LanguageContext';
 import { NUMBER_STORM_CONFIG } from '../config';
 
 interface ReactionBarProps {
@@ -7,6 +8,7 @@ interface ReactionBarProps {
 }
 
 export function ReactionBar({ onSend, disabled = false }: ReactionBarProps) {
+  const { isEn } = useLanguage();
   const [cooling, setCooling] = useState(false);
 
   if (!NUMBER_STORM_CONFIG.features.reactions) return null;
@@ -34,7 +36,7 @@ export function ReactionBar({ onSend, disabled = false }: ReactionBarProps) {
         ))}
       </div>
       <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-select">
-        {NUMBER_STORM_CONFIG.reactionLines.map((line) => (
+        {NUMBER_STORM_CONFIG.reactionLines.map((line, idx) => (
           <button
             key={line}
             type="button"
@@ -42,7 +44,7 @@ export function ReactionBar({ onSend, disabled = false }: ReactionBarProps) {
             onClick={() => trigger(line, 'line')}
             className="shrink-0 px-3 min-h-[36px] rounded-xl bg-[#1F2937]/90 hover:bg-[#273244] disabled:opacity-45 text-xs font-medium text-slate-200 border border-white/[0.06] active:scale-95 transition"
           >
-            {line}
+            {isEn ? NUMBER_STORM_CONFIG.reactionLinesEn[idx] ?? line : line}
           </button>
         ))}
       </div>

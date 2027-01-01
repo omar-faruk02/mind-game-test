@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, Eye, Flame, Hand, Lock, Sparkles, Zap } from 'lucide-react';
 import { HoldToReveal } from '../../../components/HoldToReveal';
 import { TimerBar } from '../../../components/TimerBar';
-import { toBnNum } from '../../../utils/bangla';
+import { useLanguage } from '../../../contexts/LanguageContext';
 import { NUMBER_STORM_CONFIG } from '../config';
 import {
   assignSurpriseSchedule,
@@ -17,7 +17,7 @@ import {
 } from '../engine';
 import { nsVibrate, playNsSound } from '../sounds';
 import {
-  POWER_META,
+  getPowerMeta,
   type NsPhase,
   type NsPlayer,
   type NsRoundOutcome,
@@ -41,6 +41,7 @@ export function NumberStormOffline({
   muted,
   onExitHome,
 }: NumberStormOfflineProps) {
+  const { lang, isEn, fmtNum } = useLanguage();
   const cfg = NUMBER_STORM_CONFIG;
   const maxCard = playerNames.length * cfg.cardsPerPlayer;
 
@@ -331,9 +332,13 @@ export function NumberStormOffline({
             </div>
           ))}
         </div>
-        <h2 className="text-2xl font-extrabold text-white">কার্ড বাঁটা হচ্ছে...</h2>
+        <h2 className="text-2xl font-extrabold text-white">
+          {isEn ? 'Dealing cards...' : 'কার্ড বাঁটা হচ্ছে...'}
+        </h2>
         <p className="text-sm text-slate-400">
-          মোট {toBnNum(maxCard)}টা কার্ড · প্রতিজনের {toBnNum(cfg.cardsPerPlayer)}টা
+          {isEn
+            ? `${fmtNum(maxCard)} cards total · ${fmtNum(cfg.cardsPerPlayer)} each`
+            : `মোট ${fmtNum(maxCard)}টা কার্ড · প্রতিজনের ${fmtNum(cfg.cardsPerPlayer)}টা`}
         </p>
       </div>
     );
@@ -394,8 +399,12 @@ export function NumberStormOffline({
           >
             <span>
               {roundNumber >= cfg.totalRounds
-                ? 'ফাইনাল রেজাল্ট দেখো'
-                : `রাউন্ড ${toBnNum(roundNumber + 1)}-এ যাও`}
+                ? isEn
+                  ? 'See Final Results'
+                  : 'ফাইনাল রেজাল্ট দেখো'
+                : isEn
+                  ? `Go to Round ${fmtNum(roundNumber + 1)}`
+                  : `রাউন্ড ${fmtNum(roundNumber + 1)}-এ যাও`}
             </span>
             <ArrowRight className="w-5 h-5" />
           </button>
@@ -408,32 +417,56 @@ export function NumberStormOffline({
   if (gateOpen && currentPlayer) {
     const stepLabel =
       phase === 'pass'
-        ? `কার্ড পাস (${toBnNum(cfg.passCardCount)}টা কার্ড দাও)`
+        ? isEn
+          ? `Pass Cards (give ${fmtNum(cfg.passCardCount)})`
+          : `কার্ড পাস (${fmtNum(cfg.passCardCount)}টা কার্ড দাও)`
         : phase === 'power_pick'
-          ? 'পাওয়ার বাছাই'
+          ? isEn
+            ? 'Pick Powers'
+            : 'পাওয়ার বাছাই'
           : phase === 'predict'
-            ? 'দান প্রেডিকশন'
-            : `রাউন্ড ${toBnNum(roundNumber)} — কার্ড ফেলো`;
+            ? isEn
+              ? 'Trick Prediction'
+              : 'দান প্রেডিকশন'
+            : isEn
+              ? `Round ${fmtNum(roundNumber)} — Play a Card`
+              : `রাউন্ড ${fmtNum(roundNumber)} — কার্ড ফেলো`;
 
     return (
       <div className="flex-1 flex flex-col justify-between py-6 gap-5 animate-screen-in">
         <div className="text-center">
           <div className="text-xs font-semibold text-[#8B5CF6]">{stepLabel}</div>
           <h2 className="mt-2 text-3xl font-extrabold text-white">
-            ফোনটা <span className="text-[#F59E0B]">{currentPlayer.name}</span>-কে দাও
+            {isEn ? (
+              <>
+                Pass the phone to <span className="text-[#F59E0B]">{currentPlayer.name}</span>
+              </>
+            ) : (
+              <>
+                ফোনটা <span className="text-[#F59E0B]">{currentPlayer.name}</span>-কে দাও
+              </>
+            )}
           </h2>
           <p className="mt-2 text-sm text-slate-400">
-            পালা {toBnNum(turnIndex + 1)}/{toBnNum(players.length)} · অন্যরা তাকিও না!
+            {isEn
+              ? `Turn ${fmtNum(turnIndex + 1)}/${fmtNum(players.length)} · Others look away!`
+              : `পালা ${fmtNum(turnIndex + 1)}/${fmtNum(players.length)} · অন্যরা তাকিও না!`}
           </p>
         </div>
 
-        <HoldToReveal muted={muted} buttonLabel="চেপে ধরে নিশ্চিত করো">
+        <HoldToReveal muted={muted} buttonLabel={isEn ? 'Hold to confirm' : 'চেপে ধরে নিশ্চিত করো'}>
           <div className="text-center py-2">
-            <div className="text-lg font-bold text-[#22C55E]">রেডি, {currentPlayer.name}!</div>
+            <div className="text-lg font-bold text-[#22C55E]">
+              {isEn ? `Ready, ${currentPlayer.name}!` : `রেডি, ${currentPlayer.name}!`}
+            </div>
             <p className="text-xs text-slate-300 mt-1">
               {phase === 'play' && currentSurprise === 'blind'
-                ? 'এটা অন্ধ রাউন্ড — তোমার কার্ড উল্টো থাকবে!'
-                : `তোমার হাতে ${toBnNum(currentPlayer.hand.length)}টা কার্ড আছে`}
+                ? isEn
+                  ? 'Blind Round — your cards stay face down!'
+                  : 'এটা অন্ধ রাউন্ড — তোমার কার্ড উল্টো থাকবে!'
+                : isEn
+                  ? `You have ${fmtNum(currentPlayer.hand.length)} cards in hand`
+                  : `তোমার হাতে ${fmtNum(currentPlayer.hand.length)}টা কার্ড আছে`}
             </p>
           </div>
         </HoldToReveal>
@@ -447,7 +480,7 @@ export function NumberStormOffline({
           className="w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-semibold text-base flex items-center justify-center gap-2 active:scale-[0.98] transition"
         >
           <Hand className="w-5 h-5" />
-          <span>আমার পালা শুরু করো</span>
+          <span>{isEn ? 'Start My Turn' : 'আমার পালা শুরু করো'}</span>
         </button>
       </div>
     );
@@ -471,10 +504,22 @@ export function NumberStormOffline({
         )}
         <div className="text-center">
           <h3 className="text-xl font-bold text-white">
-            {toBnNum(cfg.passCardCount)}টা কার্ড <span className="text-[#F59E0B]">{nextPlayer.name}</span>-কে দাও
+            {isEn ? (
+              <>
+                Pass {fmtNum(cfg.passCardCount)} cards to{' '}
+                <span className="text-[#F59E0B]">{nextPlayer.name}</span>
+              </>
+            ) : (
+              <>
+                {fmtNum(cfg.passCardCount)}টা কার্ড{' '}
+                <span className="text-[#F59E0B]">{nextPlayer.name}</span>-কে দাও
+              </>
+            )}
           </h3>
           <p className="text-xs text-slate-400 mt-1">
-            নির্বাচিত: {toBnNum(selectedCards.length)}/{toBnNum(cfg.passCardCount)} (পাঠানোর আগ পর্যন্ত লুকানো থাকবে)
+            {isEn
+              ? `Selected: ${fmtNum(selectedCards.length)}/${fmtNum(cfg.passCardCount)} (hidden until all pass)`
+              : `নির্বাচিত: ${fmtNum(selectedCards.length)}/${fmtNum(cfg.passCardCount)} (পাঠানোর আগ পর্যন্ত লুকানো থাকবে)`}
           </p>
         </div>
 
@@ -500,7 +545,7 @@ export function NumberStormOffline({
           className="w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] disabled:bg-[#1F2937] disabled:text-slate-500 text-white font-semibold flex items-center justify-center gap-2"
         >
           <Lock className="w-5 h-5" />
-          <span>কার্ড পাস করো</span>
+          <span>{isEn ? 'Pass Cards' : 'কার্ড পাস করো'}</span>
         </button>
       </div>
     );
@@ -524,9 +569,9 @@ export function NumberStormOffline({
         {received.length > 0 && !seenReceivedHint && (
           <div className="bg-[#22C55E]/10 border border-[#22C55E]/35 rounded-2xl p-3 flex items-center justify-between gap-2">
             <div className="text-xs text-[#86EFAC]">
-              নতুন কার্ড পেয়েছো:{' '}
+              {isEn ? 'New cards received: ' : 'নতুন কার্ড পেয়েছো: '}
               <strong className="text-white tabular-nums">
-                {received.map((c) => toBnNum(c)).join(', ')}
+                {received.map((c) => fmtNum(c)).join(', ')}
               </strong>
             </div>
             <button
@@ -534,21 +579,27 @@ export function NumberStormOffline({
               onClick={() => setSeenReceivedHint(true)}
               className="text-xs text-[#22C55E] font-bold px-2 py-1"
             >
-              বুঝেছি
+              {isEn ? 'Got it' : 'বুঝেছি'}
             </button>
           </div>
         )}
 
         <div>
           <h3 className="text-xl font-bold text-white">
-            {currentPlayer.name}, {toBnNum(cfg.powerPickCount)}টা পাওয়ার বাছো
+            {isEn
+              ? `${currentPlayer.name}, pick ${fmtNum(cfg.powerPickCount)} powers`
+              : `${currentPlayer.name}, ${fmtNum(cfg.powerPickCount)}টা পাওয়ার বাছো`}
           </h3>
-          <p className="text-xs text-slate-400 mt-0.5">প্রতিটা পুরো খেলায় ১ বার ব্যবহার করা যাবে।</p>
+          <p className="text-xs text-slate-400 mt-0.5">
+            {isEn
+              ? 'Each power can be used once per match.'
+              : 'প্রতিটা পুরো খেলায় ১ বার ব্যবহার করা যাবে।'}
+          </p>
         </div>
 
         <div className="flex flex-col gap-2.5">
           {availPowers.map((pid) => {
-            const meta = POWER_META[pid];
+            const meta = getPowerMeta(pid, lang);
             const active = pickedPowerDraft.includes(pid);
             return (
               <button
@@ -589,7 +640,7 @@ export function NumberStormOffline({
           onClick={() => commitPowerTurn(pickedPowerDraft)}
           className="mt-auto w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] disabled:bg-[#1F2937] disabled:text-slate-500 text-white font-semibold"
         >
-          লক করো ({toBnNum(pickedPowerDraft.length)}/{toBnNum(cfg.powerPickCount)})
+          {isEn ? 'Lock In' : 'লক করো'} ({fmtNum(pickedPowerDraft.length)}/{fmtNum(cfg.powerPickCount)})
         </button>
       </div>
     );
@@ -611,10 +662,14 @@ export function NumberStormOffline({
 
         <div className="text-center">
           <h3 className="text-xl font-bold text-white">
-            {currentPlayer.name}, কয়টা দান জিতবে?
+            {isEn
+              ? `${currentPlayer.name}, how many tricks will you win?`
+              : `${currentPlayer.name}, কয়টা দান জিতবে?`}
           </h3>
           <p className="text-xs text-slate-400 mt-1">
-            একদম সঠিক হলে শেষে +{toBnNum(cfg.predictionBonus)} দান বোনাস!
+            {isEn
+              ? `Exact match earns +${fmtNum(cfg.predictionBonus)} bonus tricks!`
+              : `একদম সঠিক হলে শেষে +${fmtNum(cfg.predictionBonus)} দান বোনাস!`}
           </p>
         </div>
 
@@ -639,7 +694,7 @@ export function NumberStormOffline({
                   : 'bg-[#1F2937] text-slate-200 border-white/[0.08]'
               }`}
             >
-              {toBnNum(n)}
+              {fmtNum(n)}
             </button>
           ))}
         </div>
@@ -650,7 +705,7 @@ export function NumberStormOffline({
           onClick={() => predictionDraft !== null && commitPredictionTurn(predictionDraft)}
           className="mt-auto w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] disabled:bg-[#1F2937] disabled:text-slate-500 text-white font-semibold"
         >
-          প্রেডিকশন লক করো
+          {isEn ? 'Lock Prediction' : 'প্রেডিকশন লক করো'}
         </button>
       </div>
     );
@@ -691,10 +746,16 @@ export function NumberStormOffline({
         onSelectSpyTarget={handleTapSpyTarget}
         centerNote={
           spyChoosingTarget
-            ? 'উপর থেকে যেকোনো একজনের অ্যাভাটারে ট্যাপ করো!'
+            ? isEn
+              ? 'Tap any rival avatar above to spy!'
+              : 'উপর থেকে যেকোনো একজনের অ্যাভাটারে ট্যাপ করো!'
             : spyResult
-              ? `গুপ্তচর রিপোর্ট: ${spyResult.targetName}-এর হাতে আছে ${toBnNum(spyResult.card)}!`
-              : 'কার্ডে ট্যাপ করে তোলো, আবার ট্যাপ বা উপরে সোয়াইপ করে খেলো'
+              ? isEn
+                ? `Spy report: ${spyResult.targetName} holds ${fmtNum(spyResult.card)}!`
+                : `গুপ্তচর রিপোর্ট: ${spyResult.targetName}-এর হাতে আছে ${fmtNum(spyResult.card)}!`
+              : isEn
+                ? 'Tap a card to lift, tap again or swipe up to play'
+                : 'কার্ডে ট্যাপ করে তোলো, আবার ট্যাপ বা উপরে সোয়াইপ করে খেলো'
         }
       />
 
@@ -702,7 +763,7 @@ export function NumberStormOffline({
       {remainingPowers.length > 0 && (
         <div className="flex items-center gap-2">
           {remainingPowers.map((pid) => {
-            const meta = POWER_META[pid];
+            const meta = getPowerMeta(pid, lang);
             const active =
               roundPowerDraft === pid || (pid === 'spy' && (spyChoosingTarget || Boolean(spyResult)));
             return (
@@ -766,9 +827,15 @@ export function NumberStormOffline({
       >
         {selectedPlayCard !== null
           ? currentSurprise === 'blind'
-            ? 'অন্ধ কার্ডটা ফেলো!'
-            : `কার্ড ${toBnNum(selectedPlayCard)} ফেলো`
-          : 'একটা কার্ড বেছে নাও'}
+            ? isEn
+              ? 'Drop Blind Card!'
+              : 'অন্ধ কার্ডটা ফেলো!'
+            : isEn
+              ? `Play Card ${fmtNum(selectedPlayCard)}`
+              : `কার্ড ${fmtNum(selectedPlayCard)} ফেলো`
+          : isEn
+            ? 'Pick a card'
+            : 'একটা কার্ড বেছে নাও'}
       </button>
     </div>
   );

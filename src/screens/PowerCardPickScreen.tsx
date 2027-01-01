@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeftRight, ArrowRight, Shield } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 import type { PowerCard } from '../types/game';
-import { toBnNum } from '../utils/bangla';
 
 interface PowerCardPickScreenProps {
   playerName: string;
@@ -16,6 +16,7 @@ export function PowerCardPickScreen({
   totalPlayers,
   onPick,
 }: PowerCardPickScreenProps) {
+  const { isEn, fmtNum } = useLanguage();
   const [ready, setReady] = useState(false);
   const [selected, setSelected] = useState<PowerCard>('none');
 
@@ -24,13 +25,24 @@ export function PowerCardPickScreen({
       <div className="flex-1 flex flex-col justify-between py-6 animate-screen-in">
         <div className="my-auto text-center flex flex-col items-center gap-3">
           <div className="text-xs font-medium text-[#8B5CF6] tabular-nums">
-            পাওয়ার কার্ড বাছাই · {toBnNum(currentIndex + 1)}/{toBnNum(totalPlayers)} জন
+            {isEn ? 'Power Card Pick' : 'পাওয়ার কার্ড বাছাই'} · {fmtNum(currentIndex + 1)}/
+            {fmtNum(totalPlayers)} {isEn ? 'players' : 'জন'}
           </div>
           <h2 className="text-3xl font-bold text-white leading-snug">
-            ফোনটা <span className="text-[#8B5CF6]">{playerName}</span>-কে দাও
+            {isEn ? (
+              <>
+                Pass the phone to <span className="text-[#8B5CF6]">{playerName}</span>
+              </>
+            ) : (
+              <>
+                ফোনটা <span className="text-[#8B5CF6]">{playerName}</span>-কে দাও
+              </>
+            )}
           </h2>
           <p className="text-sm text-slate-400 max-w-[290px] leading-relaxed">
-            লেভেল ৪ আর ৫-এ একবার ব্যবহার করার মতো গোপন পাওয়ার কার্ড বেছে নাও!
+            {isEn
+              ? 'Pick a secret power card to use once in Level 4 or 5!'
+              : 'লেভেল ৪ আর ৫-এ একবার ব্যবহার করার মতো গোপন পাওয়ার কার্ড বেছে নাও!'}
           </p>
         </div>
 
@@ -39,7 +51,9 @@ export function PowerCardPickScreen({
           onClick={() => setReady(true)}
           className="w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-semibold text-base flex items-center justify-center gap-2 active:scale-[0.98] transition"
         >
-          <span>আমি {playerName}, কার্ড বাছবো</span>
+          <span>
+            {isEn ? `I’m ${playerName}, pick my card` : `আমি ${playerName}, কার্ড বাছবো`}
+          </span>
           <ArrowRight className="w-5 h-5" />
         </button>
       </div>
@@ -49,10 +63,16 @@ export function PowerCardPickScreen({
   return (
     <div className="flex-1 flex flex-col gap-5 animate-screen-in pb-4">
       <div>
-        <div className="text-xs font-medium text-[#8B5CF6]">{playerName}-এর গোপন কার্ড</div>
-        <h2 className="mt-1 text-2xl font-bold text-white">একটা পাওয়ার কার্ড বাছো</h2>
+        <div className="text-xs font-medium text-[#8B5CF6]">
+          {isEn ? `${playerName}’s Secret Card` : `${playerName}-এর গোপন কার্ড`}
+        </div>
+        <h2 className="mt-1 text-2xl font-bold text-white">
+          {isEn ? 'Pick a power card' : 'একটা পাওয়ার কার্ড বাছো'}
+        </h2>
         <p className="mt-1 text-sm text-slate-400">
-          L4 বা L5-এ যেকোনো ১বার, রিভিলের আগে ব্যবহার করা যাবে।
+          {isEn
+            ? 'Can be used once in L4 or L5 before reveal.'
+            : 'L4 বা L5-এ যেকোনো ১বার, রিভিলের আগে ব্যবহার করা যাবে।'}
         </p>
       </div>
 
@@ -70,9 +90,11 @@ export function PowerCardPickScreen({
             <Shield className="w-6 h-6" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-lg font-bold text-white">শিল্ড</div>
+            <div className="text-lg font-bold text-white">{isEn ? 'Shield' : 'শিল্ড'}</div>
             <p className="mt-1 text-sm text-slate-300 leading-relaxed">
-              ভুল হলেও কোনো পয়েন্ট কাটবে না এবং স্ট্রিক অক্ষত থাকবে!
+              {isEn
+                ? 'Protects your score and streak if your guess is wrong!'
+                : 'ভুল হলেও কোনো পয়েন্ট কাটবে না এবং স্ট্রিক অক্ষত থাকবে!'}
             </p>
           </div>
         </button>
@@ -90,9 +112,11 @@ export function PowerCardPickScreen({
             <ArrowLeftRight className="w-6 h-6" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-lg font-bold text-white">রিভার্স</div>
+            <div className="text-lg font-bold text-white">{isEn ? 'Reverse' : 'রিভার্স'}</div>
             <p className="mt-1 text-sm text-slate-300 leading-relaxed">
-              তোমার নিজের ভোটের ফল উল্টে দেয় — ভুলটা সঠিক হবে, সঠিকটা ভুল!
+              {isEn
+                ? 'Flips your vote result — wrong becomes right, right becomes wrong!'
+                : 'তোমার নিজের ভোটের ফল উল্টে দেয় — ভুলটা সঠিক হবে, সঠিকটা ভুল!'}
             </p>
           </div>
         </button>
@@ -112,10 +136,16 @@ export function PowerCardPickScreen({
           }`}
         >
           {selected === 'shield'
-            ? 'শিল্ড লক করো'
+            ? isEn
+              ? 'Lock Shield'
+              : 'শিল্ড লক করো'
             : selected === 'reverse'
-              ? 'রিভার্স লক করো'
-              : 'একটা কার্ড বেছে নাও'}
+              ? isEn
+                ? 'Lock Reverse'
+                : 'রিভার্স লক করো'
+              : isEn
+                ? 'Choose a card'
+                : 'একটা কার্ড বেছে নাও'}
         </button>
       </div>
     </div>

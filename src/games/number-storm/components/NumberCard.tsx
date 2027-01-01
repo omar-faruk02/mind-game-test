@@ -1,4 +1,4 @@
-import { toBnNum } from '../../../utils/bangla';
+import { useLanguage } from '../../../contexts/LanguageContext';
 import { getCardColorTheme } from '../engine';
 
 interface NumberCardProps {
@@ -39,6 +39,7 @@ export function NumberCard({
   disabled = false,
   style,
 }: NumberCardProps) {
+  const { fmtNum } = useLanguage();
   const theme = getCardColorTheme(value, maxCard);
   const baseTransform = `rotate(${rotationDeg}deg) ${selected ? 'translateY(-14px) scale(1.06)' : ''}`;
 
@@ -67,26 +68,26 @@ export function NumberCard({
         className="absolute top-1 left-1.5 text-[10px] font-bold leading-none opacity-85 tabular-nums"
         style={{ color: theme.badge }}
       >
-        {toBnNum(value)}
+        {fmtNum(value)}
       </span>
       <span
         className="font-extrabold leading-none tabular-nums drop-shadow"
         style={{ color: theme.text }}
       >
-        {toBnNum(value)}
+        {fmtNum(value)}
       </span>
       <span
         className="absolute bottom-1 right-1.5 text-[10px] font-bold leading-none opacity-85 tabular-nums"
         style={{ color: theme.badge }}
       >
-        {toBnNum(value)}
+        {fmtNum(value)}
       </span>
 
       {boostDelta !== 0 && (
         <span
           className="absolute -top-2.5 -right-2 px-1.5 py-0.5 rounded-md bg-[#F59E0B] text-[#111827] text-[10px] font-extrabold leading-none tabular-nums shadow"
         >
-          {boostDelta > 0 ? `+${toBnNum(boostDelta)}` : `−${toBnNum(Math.abs(boostDelta))}`}
+          {boostDelta > 0 ? `+${fmtNum(boostDelta)}` : `−${fmtNum(Math.abs(boostDelta))}`}
         </span>
       )}
     </div>

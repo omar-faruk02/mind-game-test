@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Plus, Trash2, Users } from 'lucide-react';
-import { isDuplicateName, normalizeName, toBnNum } from '../utils/bangla';
+import { useLanguage } from '../contexts/LanguageContext';
+import { isDuplicateName, normalizeName } from '../utils/bangla';
 
 interface OfflineSetupScreenProps {
   initialNames: string[];
   onStartGame: (names: string[]) => void;
   onError: () => void;
+  startLabel?: string;
 }
 
 const MAX_PLAYERS = 5;
@@ -15,7 +17,9 @@ export function OfflineSetupScreen({
   initialNames,
   onStartGame,
   onError,
+  startLabel,
 }: OfflineSetupScreenProps) {
+  const { isEn, fmtNum } = useLanguage();
   const [names, setNames] = useState<string[]>(() => {
     if (initialNames.length >= MIN_PLAYERS) return initialNames.slice(0, MAX_PLAYERS);
     return ['', ''];
@@ -44,7 +48,7 @@ export function OfflineSetupScreen({
     const cleaned = names.map(normalizeName);
 
     if (cleaned.some((n) => !n)) {
-      setErrorMsg('সবার নাম লিখতে হবে!');
+      setErrorMsg(isEn ? 'Please enter a name for every player!' : 'সবার নাম লিখতে হবে!');
       onError();
       return;
     }
@@ -53,7 +57,11 @@ export function OfflineSetupScreen({
     for (const n of cleaned) {
       const key = n.toLowerCase();
       if (seen.has(key)) {
-        setErrorMsg(`"${n}" নামটা দুইবার দেওয়া হয়েছে — আলাদা ডাকনাম দাও!`);
+        setErrorMsg(
+          isEn
+            ? `"${n}" is used twice — please use unique nicknames!`
+            : `"${n}" নামটা দুইবার দেওয়া হয়েছে — আলাদা ডাকনাম দাও!`
+        );
         onError();
         return;
       }
@@ -66,9 +74,11 @@ export function OfflineSetupScreen({
   return (
     <form onSubmit={handleSubmit} className="flex-1 flex flex-col gap-5 animate-screen-in pb-4">
       <div>
-        <h2 className="text-2xl font-bold text-white">প্লেয়ারদের নাম দাও</h2>
+        <h2 className="text-2xl font-bold text-white">
+          {isEn ? 'Enter Player Names' : 'প্লেয়ারদের নাম দাও'}
+        </h2>
         <p className="mt-1 text-sm text-slate-400">
-          সর্বনিম্ন ২ জন, সর্বোচ্চ ৫ জন বন্ধু।
+          {isEn ? 'Minimum 2, maximum 5 friends.' : 'সর্বনিম্ন ২ জন, সর্বোচ্চ ৫ জন বন্ধু।'}
         </p>
       </div>
 
@@ -83,8 +93,12 @@ export function OfflineSetupScreen({
                   value={name}
                   maxLength={18}
                   onChange={(e) => updateName(idx, e.target.value)}
-                  placeholder={`প্লেয়ার ${toBnNum(idx + 1)}-এর নাম`}
-                  aria-label={`প্লেয়ার ${idx + 1} এর নাম`}
+                  placeholder={
+                    isEn ? `Player ${idx + 1} name` : `প্লেয়ার ${fmtNum(idx + 1)}-এর নাম`
+                  }
+                  aria-label={
+                    isEn ? `Player ${idx + 1} name` : `প্লেয়ার ${idx + 1} এর নাম`
+                  }
                   className={`w-full min-h-[52px] px-4 rounded-2xl bg-[#1F2937] text-white placeholder-slate-500 text-base outline-none border transition ${
                     duplicate
                       ? 'border-[#EF4444]'
@@ -97,7 +111,7 @@ export function OfflineSetupScreen({
                 <button
                   type="button"
                   onClick={() => removePlayer(idx)}
-                  aria-label={`প্লেয়ার ${idx + 1} সরাও`}
+                  aria-label={isEn ? `Remove player ${idx + 1}` : `প্লেয়ার ${idx + 1} সরাও`}
                   className="min-h-[52px] min-w-[52px] rounded-2xl bg-[#1F2937] text-slate-400 hover:text-[#EF4444] flex items-center justify-center active:scale-95 transition shrink-0"
                 >
                   <Trash2 className="w-5 h-5" />
@@ -114,7 +128,11 @@ export function OfflineSetupScreen({
             className="w-full min-h-[48px] rounded-2xl border border-dashed border-slate-600 text-slate-300 hover:text-white hover:border-[#8B5CF6] font-medium text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition"
           >
             <Plus className="w-4 h-4" />
-            <span>আরও একজন যোগ করো ({toBnNum(names.length)}/{toBnNum(MAX_PLAYERS)})</span>
+            <span>
+              {isEn
+                ? `Add another player (${names.length}/${MAX_PLAYERS})`
+                : `আরও একজন যোগ করো (${fmtNum(names.length)}/${fmtNum(MAX_PLAYERS)})`}
+            </span>
           </button>
         )}
       </div>
@@ -128,13 +146,17 @@ export function OfflineSetupScreen({
       <div className="mt-auto pt-3 flex flex-col gap-3">
         <div className="flex items-center justify-center gap-2 text-xs text-slate-400">
           <Users className="w-4 h-4" />
-          <span>{toBnNum(names.length)} জন বন্ধু খেলছে</span>
+          <span>
+            {isEn
+              ? `${names.length} friends playing`
+              : `${fmtNum(names.length)} জন বন্ধু খেলছে`}
+          </span>
         </div>
         <button
           type="submit"
           className="w-full min-h-[56px] rounded-2xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-semibold text-lg active:scale-[0.98] transition shadow-[0_8px_24px_rgba(139,92,246,0.28)]"
         >
-          লেভেল ১ শুরু করো
+          {startLabel ?? (isEn ? 'Start Level 1' : 'লেভেল ১ শুরু করো')}
         </button>
       </div>
     </form>

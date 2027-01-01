@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { Check, Lock } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
+import { getL1PromptText } from '../data/i18nContent';
 import type { L1Submission, L1VoteEntry, TruthOrBluff } from '../types/game';
-import { toBnNum } from '../utils/bangla';
 
 interface L1VoteScreenProps {
   voterId: string;
@@ -19,6 +20,7 @@ export function L1VoteScreen({
   targets,
   onSubmitVotes,
 }: L1VoteScreenProps) {
+  const { lang, isEn, fmtNum } = useLanguage();
   const [choices, setChoices] = useState<Record<string, TruthOrBluff>>({});
   const lockedRef = useRef(false);
 
@@ -42,17 +44,23 @@ export function L1VoteScreen({
   return (
     <div className="flex-1 flex flex-col gap-4 animate-screen-in pb-4">
       <div>
-        <div className="text-xs font-medium text-[#8B5CF6]">গোপন ভোট · {voterName}</div>
-        <h2 className="mt-1 text-2xl font-bold text-white">কে সত্যি বলছে, কে চাপা?</h2>
+        <div className="text-xs font-medium text-[#8B5CF6]">
+          {isEn ? `Secret Vote · ${voterName}` : `গোপন ভোট · ${voterName}`}
+        </div>
+        <h2 className="mt-1 text-2xl font-bold text-white">
+          {isEn ? 'Who’s telling the truth, who’s bluffing?' : 'কে সত্যি বলছে, কে চাপা?'}
+        </h2>
         <p className="mt-1 text-sm text-slate-400">
-          সবার লাইন পড়ে সত্যি বা ব্ল্যাফ বেছে নাও ({toBnNum(Object.keys(choices).length)}/
-          {toBnNum(targets.length)})।
+          {isEn
+            ? `Read every line and pick Truth or Bluff (${fmtNum(Object.keys(choices).length)}/${fmtNum(targets.length)}).`
+            : `সবার লাইন পড়ে সত্যি বা ব্ল্যাফ বেছে নাও (${fmtNum(Object.keys(choices).length)}/${fmtNum(targets.length)})।`}
         </p>
       </div>
 
       <div className="flex flex-col gap-3.5">
         {targets.map(({ submission, writerName }) => {
           const picked = choices[submission.playerId];
+          const displayPrompt = getL1PromptText(submission.promptId, submission.promptText, lang);
           return (
             <div
               key={submission.playerId}
@@ -62,7 +70,7 @@ export function L1VoteScreen({
                 <div className="text-xs text-slate-400">
                   <span className="font-semibold text-slate-200">{writerName}</span>
                   <span aria-hidden="true"> · </span>
-                  <span>{submission.promptText}</span>
+                  <span>{displayPrompt}</span>
                 </div>
                 <p className="mt-2 text-lg font-semibold text-white leading-snug">
                   “{submission.line}”
@@ -80,7 +88,7 @@ export function L1VoteScreen({
                   }`}
                 >
                   {picked === 'truth' && <Check className="w-4 h-4 stroke-[3]" />}
-                  <span>সত্যি</span>
+                  <span>{isEn ? 'Truth' : 'সত্যি'}</span>
                 </button>
 
                 <button
@@ -93,7 +101,7 @@ export function L1VoteScreen({
                   }`}
                 >
                   {picked === 'bluff' && <Check className="w-4 h-4 stroke-[3]" />}
-                  <span>ব্ল্যাফ</span>
+                  <span>{isEn ? 'Bluff' : 'ব্ল্যাফ'}</span>
                 </button>
               </div>
             </div>
@@ -113,7 +121,15 @@ export function L1VoteScreen({
           }`}
         >
           <Lock className="w-5 h-5" />
-          <span>{allVoted ? 'ভোট লক করো' : 'সবার লাইনে ভোট দাও'}</span>
+          <span>
+            {allVoted
+              ? isEn
+                ? 'Lock Votes'
+                : 'ভোট লক করো'
+              : isEn
+                ? 'Vote on every line'
+                : 'সবার লাইনে ভোট দাও'}
+          </span>
         </button>
       </div>
     </div>

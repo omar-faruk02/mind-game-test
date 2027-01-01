@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Eye, EyeOff, Fingerprint } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 import { playSound, vibrate } from '../utils/audio';
 
 interface HoldToRevealProps {
@@ -15,11 +16,16 @@ export function HoldToReveal({
   children,
   muted,
   onFirstReveal,
-  buttonLabel = 'চেপে ধরে সিক্রেট দেখো',
-  hiddenHint = 'আঙুল সরালেই সাথে সাথে লুকিয়ে যাবে',
+  buttonLabel,
+  hiddenHint,
   compact = false,
 }: HoldToRevealProps) {
+  const { isEn } = useLanguage();
   const [revealed, setRevealed] = useState(false);
+
+  const resolvedButton = buttonLabel ?? (isEn ? 'Hold to reveal secret' : 'চেপে ধরে সিক্রেট দেখো');
+  const resolvedHint =
+    hiddenHint ?? (isEn ? 'Hides instantly when you let go' : 'আঙুল সরালেই সাথে সাথে লুকিয়ে যাবে');
 
   const hideNow = useCallback(() => {
     setRevealed(false);
@@ -67,8 +73,10 @@ export function HoldToReveal({
             <div className="w-12 h-12 rounded-2xl bg-[#111827] flex items-center justify-center text-slate-400">
               <EyeOff className="w-6 h-6" />
             </div>
-            <p className="text-base font-medium text-slate-300">সিক্রেট লুকানো আছে</p>
-            <p className="text-xs text-slate-400">{hiddenHint}</p>
+            <p className="text-base font-medium text-slate-300">
+              {isEn ? 'Secret is hidden' : 'সিক্রেট লুকানো আছে'}
+            </p>
+            <p className="text-xs text-slate-400">{resolvedHint}</p>
           </div>
         )}
       </div>
@@ -98,7 +106,9 @@ export function HoldToReveal({
         }`}
       >
         {revealed ? <Eye className="w-5 h-5" /> : <Fingerprint className="w-5 h-5 text-[#8B5CF6]" />}
-        <span>{revealed ? 'এখন ছেড়ে দিলে লুকাবে' : buttonLabel}</span>
+        <span>
+          {revealed ? (isEn ? 'Release to hide' : 'এখন ছেড়ে দিলে লুকাবে') : resolvedButton}
+        </span>
       </button>
     </div>
   );

@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { ArrowLeftRight, ArrowRight, Check, Lock, Shield } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
+import { localizeL4WordSet, translateL4Word } from '../data/i18nContent';
 import type { L4GuessEntry, L4Submission, L4WordSet, PowerCard } from '../types/game';
-import { toBnNum } from '../utils/bangla';
 
 interface L4GuessScreenProps {
   guesserId: string;
@@ -27,23 +28,45 @@ export function L4GuessScreen({
   availablePowerCard,
   onSubmitGuesses,
 }: L4GuessScreenProps) {
+  const { lang, isEn, fmtNum } = useLanguage();
   const [ready, setReady] = useState(false);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [armedTargetId, setArmedTargetId] = useState<string | null>(null);
   const lockedRef = useRef(false);
+
+  const localSet = localizeL4WordSet(wordSet, lang);
+  const cardLabel =
+    availablePowerCard === 'shield'
+      ? isEn
+        ? 'Shield'
+        : 'শিল্ড'
+      : isEn
+        ? 'Reverse'
+        : 'রিভার্স';
 
   if (!ready) {
     return (
       <div className="flex-1 flex flex-col justify-between py-6 animate-screen-in">
         <div className="my-auto text-center flex flex-col items-center gap-3">
           <div className="text-xs font-medium text-[#8B5CF6] tabular-nums">
-            হিন্ট অনুমান · {toBnNum(guesserIndex + 1)}/{toBnNum(totalGuessers)} জন
+            {isEn ? 'Hint Guessing' : 'হিন্ট অনুমান'} · {fmtNum(guesserIndex + 1)}/
+            {fmtNum(totalGuessers)} {isEn ? 'players' : 'জন'}
           </div>
           <h2 className="text-3xl font-bold text-white leading-snug">
-            ফোনটা <span className="text-[#8B5CF6]">{guesserName}</span>-কে দাও
+            {isEn ? (
+              <>
+                Pass the phone to <span className="text-[#8B5CF6]">{guesserName}</span>
+              </>
+            ) : (
+              <>
+                ফোনটা <span className="text-[#8B5CF6]">{guesserName}</span>-কে দাও
+              </>
+            )}
           </h2>
           <p className="text-sm text-slate-400 max-w-[290px] leading-relaxed">
-            বাকিদের এক শব্দের হিন্ট পড়ে ধরো তারা কোন শব্দটা পেয়েছিল!
+            {isEn
+              ? 'Read everyone’s one-word hint and guess their secret word!'
+              : 'বাকিদের এক শব্দের হিন্ট পড়ে ধরো তারা কোন শব্দটা পেয়েছিল!'}
           </p>
         </div>
 
@@ -52,7 +75,9 @@ export function L4GuessScreen({
           onClick={() => setReady(true)}
           className="w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-semibold text-base flex items-center justify-center gap-2 active:scale-[0.98] transition"
         >
-          <span>আমি {guesserName}, অনুমান করবো</span>
+          <span>
+            {isEn ? `I’m ${guesserName}, ready to guess` : `আমি ${guesserName}, অনুমান করবো`}
+          </span>
           <ArrowRight className="w-5 h-5" />
         </button>
       </div>
@@ -80,12 +105,19 @@ export function L4GuessScreen({
   return (
     <div className="flex-1 flex flex-col gap-4 animate-screen-in pb-4">
       <div>
-        <div className="text-xs font-medium text-[#8B5CF6]">ডাবল ব্ল্যাফ · {guesserName}</div>
-        <h2 className="mt-1 text-2xl font-bold text-white">হিন্ট দেখে শব্দটা ধরো</h2>
+        <div className="text-xs font-medium text-[#8B5CF6]">
+          {isEn ? 'Double Bluff' : 'ডাবল ব্ল্যাফ'} · {guesserName}
+        </div>
+        <h2 className="mt-1 text-2xl font-bold text-white">
+          {isEn ? 'Guess the word from the hint' : 'হিন্ট দেখে শব্দটা ধরো'}
+        </h2>
         <p className="mt-1 text-sm text-slate-400">
-          বিষয়: {wordSet.topic} ({toBnNum(Object.keys(choices).length)}/{toBnNum(targets.length)})
+          {isEn ? 'Topic: ' : 'বিষয়: '}
+          {localSet.topic} ({fmtNum(Object.keys(choices).length)}/{fmtNum(targets.length)})
           {availablePowerCard !== 'none'
-            ? ` · কার্ড: ${availablePowerCard === 'shield' ? 'শিল্ড' : 'রিভার্স'} (১বার)`
+            ? isEn
+              ? ` · Card: ${cardLabel} (1×)`
+              : ` · কার্ড: ${cardLabel} (১বার)`
             : ''}
         </p>
       </div>
@@ -102,7 +134,9 @@ export function L4GuessScreen({
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-xs text-slate-400">{writerName}-এর হিন্ট</div>
+                  <div className="text-xs text-slate-400">
+                    {isEn ? `${writerName}’s hint` : `${writerName}-এর হিন্ট`}
+                  </div>
                   <div className="text-2xl font-bold text-white mt-0.5">“{submission.hint}”</div>
                 </div>
 
@@ -123,13 +157,7 @@ export function L4GuessScreen({
                     ) : (
                       <ArrowLeftRight className="w-3.5 h-3.5" />
                     )}
-                    <span>
-                      {isArmed
-                        ? 'চালু আছে'
-                        : availablePowerCard === 'shield'
-                          ? 'শিল্ড'
-                          : 'রিভার্স'}
-                    </span>
+                    <span>{isArmed ? (isEn ? 'Active' : 'চালু আছে') : cardLabel}</span>
                   </button>
                 )}
               </div>
@@ -151,7 +179,7 @@ export function L4GuessScreen({
                       }`}
                     >
                       {selected && <Check className="w-4 h-4 shrink-0" />}
-                      <span className="truncate">{word}</span>
+                      <span className="truncate">{translateL4Word(word, wordSet.id, lang)}</span>
                     </button>
                   );
                 })}
@@ -173,7 +201,15 @@ export function L4GuessScreen({
           }`}
         >
           <Lock className="w-5 h-5" />
-          <span>{allPicked ? 'অনুমান লক করো' : 'সবগুলোর উত্তর বাছো'}</span>
+          <span>
+            {allPicked
+              ? isEn
+                ? 'Lock Guesses'
+                : 'অনুমান লক করো'
+              : isEn
+                ? 'Pick an answer for everyone'
+                : 'সবগুলোর উত্তর বাছো'}
+          </span>
         </button>
       </div>
     </div>

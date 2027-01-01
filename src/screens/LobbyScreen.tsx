@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, Copy, Crown, Link2, LogOut, Play } from 'lucide-react';
+import { useLanguage } from '../contexts/LanguageContext';
 import type { OnlinePlayerDoc } from '../services/onlineRoom';
-import { toBnNum } from '../utils/bangla';
 
 interface LobbyScreenProps {
   roomCode: string;
@@ -20,6 +20,7 @@ export function LobbyScreen({
   onStartGame,
   onLeave,
 }: LobbyScreenProps) {
+  const { isEn, fmtNum } = useLanguage();
   const [copiedType, setCopiedType] = useState<'code' | 'link' | null>(null);
   const isHost = hostUid === myUid;
   const canStart = isHost && players.length >= 2;
@@ -38,7 +39,9 @@ export function LobbyScreen({
   return (
     <div className="flex-1 flex flex-col gap-5 animate-screen-in pb-4">
       <div className="bg-[#1F2937] rounded-2xl p-5 text-center border border-white/[0.06]">
-        <div className="text-xs font-medium text-slate-400">রুম কোড</div>
+        <div className="text-xs font-medium text-slate-400">
+          {isEn ? 'Room Code' : 'রুম কোড'}
+        </div>
         <div className="mt-1 text-4xl font-bold tracking-[0.2em] text-white tabular-nums">
           {roomCode}
         </div>
@@ -53,7 +56,15 @@ export function LobbyScreen({
             ) : (
               <Copy className="w-4 h-4 text-[#8B5CF6]" />
             )}
-            <span>{copiedType === 'code' ? 'কপি হয়েছে' : 'কোড কপি'}</span>
+            <span>
+              {copiedType === 'code'
+                ? isEn
+                  ? 'Copied!'
+                  : 'কপি হয়েছে'
+                : isEn
+                  ? 'Copy Code'
+                  : 'কোড কপি'}
+            </span>
           </button>
           <button
             type="button"
@@ -65,15 +76,25 @@ export function LobbyScreen({
             ) : (
               <Link2 className="w-4 h-4 text-[#8B5CF6]" />
             )}
-            <span>{copiedType === 'link' ? 'লিংক কপি' : 'শেয়ার লিংক'}</span>
+            <span>
+              {copiedType === 'link'
+                ? isEn
+                  ? 'Link Copied'
+                  : 'লিংক কপি'
+                : isEn
+                  ? 'Share Link'
+                  : 'শেয়ার লিংক'}
+            </span>
           </button>
         </div>
       </div>
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between text-xs text-slate-400 px-1">
-          <span>রুমে আছে</span>
-          <span className="tabular-nums">{toBnNum(players.length)}/{toBnNum(5)} জন</span>
+          <span>{isEn ? 'Players in room' : 'রুমে আছে'}</span>
+          <span className="tabular-nums">
+            {fmtNum(players.length)}/{fmtNum(5)} {isEn ? 'players' : 'জন'}
+          </span>
         </div>
         <div className="bg-[#1F2937] rounded-2xl divide-y divide-white/[0.06] px-4">
           {players.map((p) => (
@@ -81,12 +102,20 @@ export function LobbyScreen({
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-base font-semibold text-white truncate">{p.name}</span>
                 {p.uid === myUid && (
-                  <span className="text-xs text-[#8B5CF6] font-medium shrink-0">(তুমি)</span>
+                  <span className="text-xs text-[#8B5CF6] font-medium shrink-0">
+                    {isEn ? '(You)' : '(তুমি)'}
+                  </span>
                 )}
                 {p.uid === hostUid && <Crown className="w-4 h-4 text-[#F59E0B] shrink-0" />}
               </div>
               <span className="text-xs font-medium text-[#22C55E] shrink-0">
-                {p.uid === hostUid ? 'হোস্ট' : 'রেডি'}
+                {p.uid === hostUid
+                  ? isEn
+                    ? 'Host'
+                    : 'হোস্ট'
+                  : isEn
+                    ? 'Ready'
+                    : 'রেডি'}
               </span>
             </div>
           ))}
@@ -107,12 +136,18 @@ export function LobbyScreen({
           >
             <Play className="w-5 h-5 fill-current" />
             <span>
-              {canStart ? 'খেলা শুরু করো' : 'কমপক্ষে ২ জন বন্ধু জয়েন করুক'}
+              {canStart
+                ? isEn
+                  ? 'Start Game'
+                  : 'খেলা শুরু করো'
+                : isEn
+                  ? 'Wait for at least 2 players'
+                  : 'কমপক্ষে ২ জন বন্ধু জয়েন করুক'}
             </span>
           </button>
         ) : (
           <div className="w-full min-h-[54px] rounded-2xl bg-[#1F2937] text-slate-300 font-medium text-sm flex items-center justify-center px-4 text-center">
-            হোস্ট খেলা শুরু করার অপেক্ষায়...
+            {isEn ? 'Waiting for host to start...' : 'হোস্ট খেলা শুরু করার অপেক্ষায়...'}
           </div>
         )}
 
@@ -122,7 +157,7 @@ export function LobbyScreen({
           className="w-full min-h-[48px] rounded-2xl text-slate-400 hover:text-[#EF4444] font-medium text-sm flex items-center justify-center gap-2 transition"
         >
           <LogOut className="w-4 h-4" />
-          <span>রুম ছেড়ে যাও</span>
+          <span>{isEn ? 'Leave Room' : 'রুম ছেড়ে যাও'}</span>
         </button>
       </div>
     </div>

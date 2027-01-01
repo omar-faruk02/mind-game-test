@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { toBnNum } from '../utils/bangla';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface TimerBarProps {
   durationSec: number;
@@ -16,6 +16,7 @@ export function TimerBar({
   onTickLastFive,
   resetKey,
 }: TimerBarProps) {
+  const { isEn, fmtNum } = useLanguage();
   const [remaining, setRemaining] = useState(durationSec);
   const onExpireRef = useRef(onExpire);
   const onTickRef = useRef(onTickLastFive);
@@ -67,13 +68,15 @@ export function TimerBar({
   return (
     <div className="w-full">
       <div className="flex items-center justify-between mb-1.5">
-        <span className="text-xs font-medium text-slate-400">বাকি সময়</span>
+        <span className="text-xs font-medium text-slate-400">
+          {isEn ? 'Time left' : 'বাকি সময়'}
+        </span>
         <span
           className={`text-sm font-bold tabular-nums ${
             urgent ? 'text-[#EF4444] animate-timer-urgent' : 'text-[#F59E0B]'
           }`}
         >
-          {toBnNum(secondsDisplay)} সেকেন্ড
+          {fmtNum(secondsDisplay)} {isEn ? 'sec' : 'সেকেন্ড'}
         </span>
       </div>
       <div className="w-full h-2.5 bg-[#1F2937] rounded-full overflow-hidden">

@@ -1,5 +1,7 @@
 import { HelpCircle, Layers, Play, Volume2, VolumeX } from 'lucide-react';
+import { LangToggle } from '../components/LangToggle';
 import { PWAInstallButton } from '../components/PWAInstallButton';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface HomeScreenProps {
   muted: boolean;
@@ -16,13 +18,24 @@ export function HomeScreen({
   onStartNumberStorm,
   onHowToPlay,
 }: HomeScreenProps) {
+  const { isEn } = useLanguage();
+
   return (
     <div className="flex-1 flex flex-col justify-between py-4 animate-screen-in">
-      <div className="flex items-center justify-end">
+      <div className="flex items-center justify-between gap-2">
+        <LangToggle />
         <button
           type="button"
           onClick={onToggleMute}
-          aria-label={muted ? 'সাউন্ড চালু করো' : 'সাউন্ড মিউট করো'}
+          aria-label={
+            muted
+              ? isEn
+                ? 'Unmute sound'
+                : 'সাউন্ড চালু করো'
+              : isEn
+                ? 'Mute sound'
+                : 'সাউন্ড মিউট করো'
+          }
           className="min-h-[48px] min-w-[48px] rounded-2xl bg-[#1F2937] flex items-center justify-center text-slate-300 hover:text-white active:scale-95 transition"
         >
           {muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
@@ -59,7 +72,9 @@ export function HomeScreen({
           MindTrap Duel
         </h1>
         <p className="mt-2 text-sm text-slate-300 max-w-[270px] leading-snug">
-          বন্ধুদের সাথে খেলার ২টা পার্টি গেম — কোনটা খেলবে?
+          {isEn
+            ? '2 party games to play with friends — pick your game!'
+            : 'বন্ধুদের সাথে খেলার ২টা পার্টি গেম — কোনটা খেলবে?'}
         </p>
       </div>
 
@@ -72,7 +87,9 @@ export function HomeScreen({
           <div>
             <div className="text-lg font-bold leading-tight">MindTrap Duel</div>
             <div className="text-xs text-white/85 mt-0.5">
-              সত্যি বলো, নাকি চাপা মারো · ৫ লেভেল · ২–৫ বন্ধু
+              {isEn
+                ? 'Truth or Bluff · 5 Levels · 2–5 Friends'
+                : 'সত্যি বলো, নাকি চাপা মারো · ৫ লেভেল · ২–৫ বন্ধু'}
             </div>
           </div>
           <Play className="w-6 h-6 fill-current shrink-0" />
@@ -85,13 +102,15 @@ export function HomeScreen({
         >
           <div>
             <div className="text-lg font-extrabold leading-tight flex items-center gap-1.5">
-              <span>নাম্বার ঝড়</span>
+              <span>{isEn ? 'Number Storm' : 'নাম্বার ঝড়'}</span>
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#111827]/20">
-                নতুন
+                {isEn ? 'NEW' : 'নতুন'}
               </span>
             </div>
             <div className="text-xs text-[#111827]/85 font-medium mt-0.5">
-              ১০ কার্ডের বাজি · ৩ সারপ্রাইজ রাউন্ড · পাওয়ার কার্ড
+              {isEn
+                ? '10-Card Battle · 3 Surprise Rounds · Power Cards'
+                : '১০ কার্ডের বাজি · ৩ সারপ্রাইজ রাউন্ড · পাওয়ার কার্ড'}
             </div>
           </div>
           <Layers className="w-6 h-6 shrink-0" />
@@ -103,7 +122,7 @@ export function HomeScreen({
           className="w-full min-h-[48px] rounded-2xl bg-[#1F2937] hover:bg-[#273244] text-slate-200 font-medium text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition"
         >
           <HelpCircle className="w-4 h-4 text-slate-400" />
-          <span>MindTrap নিয়ম</span>
+          <span>{isEn ? 'MindTrap Rules' : 'MindTrap নিয়ম'}</span>
         </button>
 
         <PWAInstallButton />

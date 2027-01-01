@@ -62,7 +62,13 @@ import type {
   TruthOrBluff,
 } from './types/game';
 import { getSavedMuted, playSound, saveMuted, vibrate } from './utils/audio';
-import { shuffle, toBnNum } from './utils/bangla';
+import { shuffle } from './utils/bangla';
+import { useLanguage } from './contexts/LanguageContext';
+import {
+  getL1PromptText,
+  localizeL2Question,
+  translateL3Option,
+} from './data/i18nContent';
 import {
   applyL1RoundResult,
   applyL4RoundResult,
@@ -87,6 +93,7 @@ interface L1TurnAssignment {
 }
 
 export default function App() {
+  const { lang, isEn, fmtNum } = useLanguage();
   const [screen, setScreen] = useState<ScreenName>('home');
   const [muted, setMuted] = useState<boolean>(() => getSavedMuted());
   const [players, setPlayers] = useState<Player[]>([]);
@@ -742,30 +749,38 @@ export default function App() {
 
   const headerTitleMap: Record<ScreenName, string> = {
     home: 'MindTrap Duel',
-    'how-to-play': 'কিভাবে খেলবে',
-    'mode-select': 'মোড বাছো',
-    'offline-setup': 'অফলাইন সেটআপ',
-    'online-setup': 'অনলাইন রুম',
-    lobby: onlineRoomCode ? `রুম · ${onlineRoomCode}` : 'অনলাইন রুম',
-    'level-intro': `লেভেল ${toBnNum(currentLevel)}`,
+    'how-to-play': isEn ? 'How to Play' : 'কিভাবে খেলবে',
+    'mode-select': isEn ? 'Select Mode' : 'মোড বাছো',
+    'offline-setup': isEn ? 'Offline Setup' : 'অফলাইন সেটআপ',
+    'online-setup': isEn ? 'Online Room' : 'অনলাইন রুম',
+    lobby: onlineRoomCode
+      ? isEn
+        ? `Room · ${onlineRoomCode}`
+        : `রুম · ${onlineRoomCode}`
+      : isEn
+        ? 'Online Room'
+        : 'অনলাইন রুম',
+    'level-intro': isEn ? `Level ${fmtNum(currentLevel)}` : `লেভেল ${fmtNum(currentLevel)}`,
     'pass-phone': 'MindTrap Duel',
-    'secret-action': 'লেভেল ১',
+    'secret-action': isEn ? 'Level 1' : 'লেভেল ১',
     waiting: 'MindTrap Duel',
-    vote: 'ভোট পর্ব',
-    reveal: 'রিভিল',
-    scoreboard: `লেভেল ${toBnNum(currentLevel)} শেষ`,
-    'power-pick': 'পাওয়ার কার্ড',
-    'l2-play': 'লেভেল ২ · উল্টো লজিক',
-    'l2-reveal': 'লেভেল ২ রিভিল',
-    'l3-play': 'লেভেল ৩ · রিসিট মেমোরি',
-    'l3-reveal': 'লেভেল ৩ রিভিল',
-    'l4-hint': 'লেভেল ৪ · ডাবল ব্ল্যাফ',
-    'l4-guess': 'লেভেল ৪ অনুমান',
-    'l4-reveal': 'লেভেল ৪ রিভিল',
-    'l5-play': 'লেভেল ৫ · ওভারড্রাইভ',
-    'l5-reveal': 'লেভেল ৫ রিভিল',
-    'final-awards': 'ফাইনাল অ্যাওয়ার্ড',
-    'number-storm': 'নাম্বার ঝড়',
+    vote: isEn ? 'Voting' : 'ভোট পর্ব',
+    reveal: isEn ? 'Reveal' : 'রিভিল',
+    scoreboard: isEn
+      ? `Level ${fmtNum(currentLevel)} Done`
+      : `লেভেল ${fmtNum(currentLevel)} শেষ`,
+    'power-pick': isEn ? 'Power Card' : 'পাওয়ার কার্ড',
+    'l2-play': isEn ? 'Level 2 · Reverse Logic' : 'লেভেল ২ · উল্টো লজিক',
+    'l2-reveal': isEn ? 'Level 2 Reveal' : 'লেভেল ২ রিভিল',
+    'l3-play': isEn ? 'Level 3 · Receipt Memory' : 'লেভেল ৩ · রিসিট মেমোরি',
+    'l3-reveal': isEn ? 'Level 3 Reveal' : 'লেভেল ৩ রিভিল',
+    'l4-hint': isEn ? 'Level 4 · Double Bluff' : 'লেভেল ৪ · ডাবল ব্ল্যাফ',
+    'l4-guess': isEn ? 'Level 4 Guess' : 'লেভেল ৪ অনুমান',
+    'l4-reveal': isEn ? 'Level 4 Reveal' : 'লেভেল ৪ রিভিল',
+    'l5-play': isEn ? 'Level 5 · Overdrive' : 'লেভেল ৫ · ওভারড্রাইভ',
+    'l5-reveal': isEn ? 'Level 5 Reveal' : 'লেভেল ৫ রিভিল',
+    'final-awards': isEn ? 'Final Awards' : 'ফাইনাল অ্যাওয়ার্ড',
+    'number-storm': isEn ? 'Number Storm' : 'নাম্বার ঝড়',
   };
 
   const activeSecretPlayer = players[turnIndex];
@@ -802,11 +817,14 @@ export default function App() {
 
   const levelIntroConfig = {
     1: {
-      title: 'সত্যি না চাপাবাজি',
-      description:
-        'প্রতিজন গোপনে একটা প্রশ্ন আর অর্ডার পাবে — সত্যি বলো অথবা ব্ল্যাফ মারো! এক লাইনে লিখে সবার মুখ দেখে ধরো কে চাপা মারছে।',
+      title: isEn ? 'Truth or Bluff' : 'সত্যি না চাপাবাজি',
+      description: isEn
+        ? 'Everyone secretly gets a prompt and an order — tell the truth or bluff! Write one line, then read faces to spot the bluffers.'
+        : 'প্রতিজন গোপনে একটা প্রশ্ন আর অর্ডার পাবে — সত্যি বলো অথবা ব্ল্যাফ মারো! এক লাইনে লিখে সবার মুখ দেখে ধরো কে চাপা মারছে।',
       timerSec: l1TimerSec,
-      pointsHint: 'সঠিক ভোট +১০০ · প্রতিজন বোকা বানালে +৭৫',
+      pointsHint: isEn
+        ? 'Correct vote +100 · Each fooled player +75'
+        : 'সঠিক ভোট +১০০ · প্রতিজন বোকা বানালে +৭৫',
       onStart: () => {
         tapFeedback();
         setTurnIndex(0);
@@ -815,11 +833,12 @@ export default function App() {
       },
     },
     2: {
-      title: 'উল্টো লজিক',
-      description:
-        '৩টা ঝটপট প্রশ্ন! প্রতিটায় নিয়মটা উল্টো করে লেখা থাকবে — যেটা ভুল বা প্রশ্নে নেই সেটাই বাছতে হবে।',
+      title: isEn ? 'Reverse Logic' : 'উল্টো লজিক',
+      description: isEn
+        ? '3 rapid-fire questions with inverted rules — pick the wrong answer or the one not mentioned!'
+        : '৩টা ঝটপট প্রশ্ন! প্রতিটায় নিয়মটা উল্টো করে লেখা থাকবে — যেটা ভুল বা প্রশ্নে নেই সেটাই বাছতে হবে।',
       timerSec: l2TimerSec,
-      pointsHint: 'সঠিক +১০০ · ভুল বা টাইম শেষ −৫০',
+      pointsHint: isEn ? 'Right +100 · Wrong or timeout −50' : 'সঠিক +১০০ · ভুল বা টাইম শেষ −৫০',
       onStart: () => {
         tapFeedback();
         setTurnIndex(0);
@@ -827,13 +846,17 @@ export default function App() {
       },
     },
     3: {
-      title: 'রিসিট মেমোরি',
+      title: isEn ? 'Receipt Memory' : 'রিসিট মেমোরি',
       description:
         l3Questions.length > 0
-          ? 'L1-এ কে কোন লাইনটা লিখেছিল মনে করো! আসলটার সাথে ৩টা নকল লাইন থাকবে। যার লাইন, সে উত্তর দেবে না।'
-          : 'L1-এ কোনো বৈধ লাইন পাওয়া যায়নি, তাই সরাসরি পাওয়ার কার্ড বাছাই পর্বে যাচ্ছি!',
+          ? isEn
+            ? 'Remember who wrote which line in L1! 3 decoys are mixed in. The writer skips their own question.'
+            : 'L1-এ কে কোন লাইনটা লিখেছিল মনে করো! আসলটার সাথে ৩টা নকল লাইন থাকবে। যার লাইন, সে উত্তর দেবে না।'
+          : isEn
+            ? 'No valid lines were written in L1, skipping straight to Power Card selection!'
+            : 'L1-এ কোনো বৈধ লাইন পাওয়া যায়নি, তাই সরাসরি পাওয়ার কার্ড বাছাই পর্বে যাচ্ছি!',
       timerSec: l3TimerSec,
-      pointsHint: 'সঠিক +১০০ · ভুল ০ (স্ট্রিক রিসেট)',
+      pointsHint: isEn ? 'Right +100 · Wrong 0 (streak reset)' : 'সঠিক +১০০ · ভুল ০ (স্ট্রিক রিসেট)',
       onStart: () => {
         tapFeedback();
         if (l3Questions.length === 0) {
@@ -845,11 +868,14 @@ export default function App() {
       },
     },
     4: {
-      title: 'ডাবল ব্ল্যাফ',
-      description:
-        '৪টা শব্দের মধ্যে প্রত্যেকে গোপনে একটা পাবে। এক শব্দের এমন হিন্ট লেখো যাতে সবাই একটু কনফিউজ হয় (সবাই ভুল করলে ০, ২ জন হলে ছাড় আছে)!',
+      title: isEn ? 'Double Bluff' : 'ডাবল ব্ল্যাফ',
+      description: isEn
+        ? 'Everyone secretly gets 1 of 4 words. Write a clever one-word hint (if everyone misses, writer gets 0 — 2-player games are exempt)!'
+        : '৪টা শব্দের মধ্যে প্রত্যেকে গোপনে একটা পাবে। এক শব্দের এমন হিন্ট লেখো যাতে সবাই একটু কনফিউজ হয় (সবাই ভুল করলে ০, ২ জন হলে ছাড় আছে)!',
       timerSec: l4TimerSec,
-      pointsHint: 'সঠিক অনুমান +১০০ · প্রতিজন ভুল করলে লেখকের +৫০',
+      pointsHint: isEn
+        ? 'Right guess +100 · Each wrong guess +50 for writer'
+        : 'সঠিক অনুমান +১০০ · প্রতিজন ভুল করলে লেখকের +৫০',
       onStart: () => {
         tapFeedback();
         setTurnIndex(0);
@@ -857,11 +883,12 @@ export default function App() {
       },
     },
     5: {
-      title: 'ওভারড্রাইভ',
-      description:
-        'শেষ লড়াই! ৬টা সত্যি/মিথ্যা কার্ড। “উল্টো!” দেখলে আসল উত্তরের বিপরীতটা দেবে। সময় ৪০ সে. থেকে ৩০ সেকেন্ডে নামবে!',
+      title: isEn ? 'Overdrive' : 'ওভারড্রাইভ',
+      description: isEn
+        ? 'Final sprint! 6 True/False cards. On “Flipped!” tap the opposite answer. Timers drop from 40s to 30s!'
+        : 'শেষ লড়াই! ৬টা সত্যি/মিথ্যা কার্ড। “উল্টো!” দেখলে আসল উত্তরের বিপরীতটা দেবে। সময় ৪০ সে. থেকে ৩০ সেকেন্ডে নামবে!',
       timerSec: scaleTimer(40),
-      pointsHint: 'সঠিক +৫০ · ভুল বা টাইম শেষ −২৫',
+      pointsHint: isEn ? 'Right +50 · Wrong or timeout −25' : 'সঠিক +৫০ · ভুল বা টাইম শেষ −২৫',
       onStart: () => {
         tapFeedback();
         setTurnIndex(0);
@@ -872,14 +899,24 @@ export default function App() {
 
   const scoreboardNextLabel =
     currentLevel === 1
-      ? 'লেভেল ২ · উল্টো লজিক'
+      ? isEn
+        ? 'Level 2 · Reverse Logic'
+        : 'লেভেল ২ · উল্টো লজিক'
       : currentLevel === 2
-        ? 'লেভেল ৩ · রিসিট মেমোরি'
+        ? isEn
+          ? 'Level 3 · Receipt Memory'
+          : 'লেভেল ৩ · রিসিট মেমোরি'
         : currentLevel === 3
-          ? 'পাওয়ার কার্ড বাছো'
+          ? isEn
+            ? 'Pick Power Card'
+            : 'পাওয়ার কার্ড বাছো'
           : currentLevel === 4
-            ? 'লেভেল ৫ · ওভারড্রাইভ'
-            : 'ফাইনাল অ্যাওয়ার্ড দেখো';
+            ? isEn
+              ? 'Level 5 · Overdrive'
+              : 'লেভেল ৫ · ওভারড্রাইভ'
+            : isEn
+              ? 'View Final Awards'
+              : 'ফাইনাল অ্যাওয়ার্ড দেখো';
 
   return (
     <Shell
@@ -1021,7 +1058,7 @@ export default function App() {
           currentIndex={turnIndex}
           totalPlayers={players.length}
           mode="secret"
-          promptText={activeAssignment.prompt.text}
+          promptText={getL1PromptText(activeAssignment.prompt.id, activeAssignment.prompt.text, lang)}
           secretOrder={activeAssignment.secretOrder}
           muted={muted}
           onContinue={() => {
@@ -1050,7 +1087,7 @@ export default function App() {
           key={activeSecretPlayer.id}
           playerId={activeSecretPlayer.id}
           playerName={activeSecretPlayer.name}
-          promptText={activeAssignment.prompt.text}
+          promptText={getL1PromptText(activeAssignment.prompt.id, activeAssignment.prompt.text, lang)}
           secretOrder={activeAssignment.secretOrder}
           durationSec={l1TimerSec}
           muted={muted}
@@ -1061,15 +1098,35 @@ export default function App() {
 
       {screen === 'waiting' && (
         <WaitingScreen
-          title={validL1Count > 0 ? 'সবাই লক করে ফেলেছে!' : 'সবগুলো লাইন বাদ পড়েছে'}
+          title={
+            validL1Count > 0
+              ? isEn
+                ? 'Everyone locked in!'
+                : 'সবাই লক করে ফেলেছে!'
+              : isEn
+                ? 'All lines were skipped'
+                : 'সবগুলো লাইন বাদ পড়েছে'
+          }
           subtitle={
             validL1Count > 0
-              ? 'এবার একজন একজন করে বাকি সবার লাইনে গোপনে ভোট দাও।'
-              : 'সময়ের মধ্যে কেউ লাইন লেখেনি, তাই সরাসরি রিভিলে চলো।'
+              ? isEn
+                ? 'Now pass the phone around and secretly vote on every line.'
+                : 'এবার একজন একজন করে বাকি সবার লাইনে গোপনে ভোট দাও।'
+              : isEn
+                ? 'No lines were written in time, so let’s jump straight to the reveal.'
+                : 'সময়ের মধ্যে কেউ লাইন লেখেনি, তাই সরাসরি রিভিলে চলো।'
           }
           submittedCount={validL1Count}
           skippedCount={skippedL1Count}
-          actionLabel={validL1Count > 0 ? 'ভোট শুরু করো' : 'রিভিল দেখো'}
+          actionLabel={
+            validL1Count > 0
+              ? isEn
+                ? 'Start Voting'
+                : 'ভোট শুরু করো'
+              : isEn
+                ? 'View Reveal'
+                : 'রিভিল দেখো'
+          }
           onAction={handleStartL1Voting}
         />
       )}
@@ -1107,20 +1164,23 @@ export default function App() {
         />
       )}
 
-      {screen === 'l2-reveal' && l2Result && (
-        <QuickQuizRevealScreen
-          levelLabel="উল্টো লজিক রিভিল"
-          questionIndex={l2QIndex}
-          totalQuestions={l2Questions.length}
-          subRule={l2Result.question.rule}
-          promptHeading={l2Result.question.prompt}
-          correctOptionText={l2Result.question.options[l2Result.question.correctIndex]}
-          rows={l2Result.rows}
-          options={l2Result.question.options}
-          isLastQuestion={l2QIndex >= l2Questions.length - 1}
-          onNext={handleNextL2}
-        />
-      )}
+      {screen === 'l2-reveal' && l2Result && (() => {
+        const localQ = localizeL2Question(l2Result.question, lang);
+        return (
+          <QuickQuizRevealScreen
+            levelLabel={isEn ? 'Reverse Logic Reveal' : 'উল্টো লজিক রিভিল'}
+            questionIndex={l2QIndex}
+            totalQuestions={l2Questions.length}
+            subRule={localQ.rule}
+            promptHeading={localQ.prompt}
+            correctOptionText={localQ.options[localQ.correctIndex]}
+            rows={l2Result.rows}
+            options={localQ.options}
+            isLastQuestion={l2QIndex >= l2Questions.length - 1}
+            onNext={handleNextL2}
+          />
+        );
+      })()}
 
       {screen === 'l3-play' && currentL3Question && l3Responders[turnIndex] && (
         <L3PlayScreen
@@ -1137,20 +1197,27 @@ export default function App() {
         />
       )}
 
-      {screen === 'l3-reveal' && l3Result && (
-        <QuickQuizRevealScreen
-          levelLabel="রিসিট মেমোরি রিভিল"
-          questionIndex={l3QIndex}
-          totalQuestions={l3Questions.length}
-          promptHeading={`L1-এ ${l3Result.question.targetPlayerName} কোন লাইনটা লিখেছিল?`}
-          correctOptionText={l3Result.question.options[l3Result.question.correctIndex]}
-          rows={l3Result.rows}
-          options={l3Result.question.options}
-          skippedWriterName={l3Result.question.targetPlayerName}
-          isLastQuestion={l3QIndex >= l3Questions.length - 1}
-          onNext={handleNextL3}
-        />
-      )}
+      {screen === 'l3-reveal' && l3Result && (() => {
+        const localOpts = l3Result.question.options.map((opt) => translateL3Option(opt, lang));
+        return (
+          <QuickQuizRevealScreen
+            levelLabel={isEn ? 'Receipt Memory Reveal' : 'রিসিট মেমোরি রিভিল'}
+            questionIndex={l3QIndex}
+            totalQuestions={l3Questions.length}
+            promptHeading={
+              isEn
+                ? `Which line did ${l3Result.question.targetPlayerName} write in L1?`
+                : `L1-এ ${l3Result.question.targetPlayerName} কোন লাইনটা লিখেছিল?`
+            }
+            correctOptionText={localOpts[l3Result.question.correctIndex]}
+            rows={l3Result.rows}
+            options={localOpts}
+            skippedWriterName={l3Result.question.targetPlayerName}
+            isLastQuestion={l3QIndex >= l3Questions.length - 1}
+            onNext={handleNextL3}
+          />
+        );
+      })()}
 
       {screen === 'power-pick' && players[powerIndex] && (
         <PowerCardPickScreen
@@ -1198,6 +1265,7 @@ export default function App() {
         <L4RevealScreen
           items={l4Result.items}
           index={l4RevealIndex}
+          wordSetId={l4WordSet?.id}
           onNext={handleNextL4Reveal}
         />
       )}
@@ -1231,11 +1299,17 @@ export default function App() {
       {screen === 'scoreboard' && (
         <ScoreboardScreen
           players={players}
-          levelLabel={`লেভেল ${toBnNum(currentLevel)} শেষ`}
+          levelLabel={
+            isEn ? `Level ${fmtNum(currentLevel)} Complete` : `লেভেল ${fmtNum(currentLevel)} শেষ`
+          }
           subtitle={
             currentLevel === 5
-              ? 'সবগুলো লেভেল শেষ! এবার চ্যাম্পিয়ন ও অ্যাওয়ার্ড দেখার পালা।'
-              : 'স্ট্রিক ধরে রাখো — পরের লেভেলে আরও বেশি মজা!'
+              ? isEn
+                ? 'All levels done! Time to see the champion & awards.'
+                : 'সবগুলো লেভেল শেষ! এবার চ্যাম্পিয়ন ও অ্যাওয়ার্ড দেখার পালা।'
+              : isEn
+                ? 'Keep your streak alive — the next level heats up!'
+                : 'স্ট্রিক ধরে রাখো — পরের লেভেলে আরও বেশি মজা!'
           }
           primaryLabel={scoreboardNextLabel}
           primaryIsAward={currentLevel === 5}
@@ -1264,9 +1338,13 @@ export default function App() {
         >
           <div className="w-full max-w-[400px] bg-[#1F2937] rounded-3xl p-5 border border-white/[0.08] flex flex-col gap-4 animate-pop-in">
             <div>
-              <h3 className="text-xl font-bold text-white">খেলা থেকে বের হবে?</h3>
+              <h3 className="text-xl font-bold text-white">
+                {isEn ? 'Leave this game?' : 'খেলা থেকে বের হবে?'}
+              </h3>
               <p className="mt-1 text-sm text-slate-300">
-                হোমে ফিরে গেলে এই গেমের স্কোর মুছে যাবে।
+                {isEn
+                  ? 'Going back home will clear the current match score.'
+                  : 'হোমে ফিরে গেলে এই গেমের স্কোর মুছে যাবে।'}
               </p>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
@@ -1278,7 +1356,7 @@ export default function App() {
                 }}
                 className="min-h-[48px] rounded-xl bg-[#111827] text-slate-200 font-semibold text-sm active:scale-[0.98] transition"
               >
-                খেলা চালিয়ে যাও
+                {isEn ? 'Keep Playing' : 'খেলা চালিয়ে যাও'}
               </button>
               <button
                 type="button"
@@ -1294,7 +1372,7 @@ export default function App() {
                 }}
                 className="min-h-[48px] rounded-xl bg-[#EF4444] text-white font-semibold text-sm active:scale-[0.98] transition"
               >
-                বের হও
+                {isEn ? 'Exit' : 'বের হও'}
               </button>
             </div>
           </div>

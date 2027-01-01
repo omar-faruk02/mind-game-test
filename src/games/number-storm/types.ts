@@ -139,3 +139,63 @@ export const SURPRISE_META: Record<
     badge: 'অন্ধ',
   },
 };
+
+export const POWER_META_EN: Record<
+  PowerId,
+  { name: string; shortDesc: string; color: string }
+> = {
+  spy: {
+    name: 'Spy',
+    shortDesc: "Peek at 1 random card from a rival before playing (only you see it)",
+    color: '#38BDF8',
+  },
+  boost: {
+    name: 'Boost',
+    shortDesc: 'Adds +10 to your card this round (−10 in Reverse Storm). Ties go to raw card',
+    color: '#F59E0B',
+  },
+  steal: {
+    name: 'Steal',
+    shortDesc: "Finish 2nd to steal the winner's tricks! (In 2P, gap must be ≤ 5)",
+    color: '#EC4899',
+  },
+};
+
+export const SURPRISE_META_EN: Record<
+  SurpriseType,
+  { title: string; subtitle: string; accent: string; badge: string }
+> = {
+  normal: {
+    title: 'Normal Round',
+    subtitle: 'Highest number wins 1 trick',
+    accent: '#8B5CF6',
+    badge: 'Normal',
+  },
+  reverse: {
+    title: 'Reverse Storm!',
+    subtitle: 'Lowest number wins this round!',
+    accent: '#38BDF8',
+    badge: 'Reverse',
+  },
+  double: {
+    title: 'Double Tricks!',
+    subtitle: 'Winner of this round takes 2 tricks!',
+    accent: '#F59E0B',
+    badge: '×2 Tricks',
+  },
+  blind: {
+    title: 'Blind Round!',
+    subtitle: 'Your cards are face down — play one by instinct!',
+    accent: '#EF4444',
+    badge: 'Blind',
+  },
+};
+
+export function getPowerMeta(id: PowerId, lang: 'bn' | 'en') {
+  return lang === 'en' ? POWER_META_EN[id] : POWER_META[id];
+}
+
+export function getSurpriseMeta(type: SurpriseType, lang: 'bn' | 'en') {
+  return lang === 'en' ? SURPRISE_META_EN[type] : SURPRISE_META[type];
+}
+

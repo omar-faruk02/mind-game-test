@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
 import { ArrowLeftRight, ArrowRight, RotateCcw, Shield } from 'lucide-react';
 import { TimerBar } from '../components/TimerBar';
+import { useLanguage } from '../contexts/LanguageContext';
+import { getL5Statement } from '../data/i18nContent';
 import type { L5Card, PowerCard } from '../types/game';
-import { toBnNum } from '../utils/bangla';
 
 interface L5PlayScreenProps {
   card: L5Card;
@@ -27,10 +28,21 @@ export function L5PlayScreen({
   onTickLastFive,
   onAnswer,
 }: L5PlayScreenProps) {
+  const { lang, isEn, fmtNum } = useLanguage();
   const [started, setStarted] = useState(false);
   const [usePower, setUsePower] = useState(false);
   const answeredRef = useRef(false);
   const powerRef = useRef<PowerCard>('none');
+
+  const cardLabel =
+    availablePowerCard === 'shield'
+      ? isEn
+        ? 'Shield'
+        : 'শিল্ড'
+      : isEn
+        ? 'Reverse'
+        : 'রিভার্স';
+  const displayStatement = getL5Statement(card.id, card.statement, lang);
 
   const togglePower = () => {
     setUsePower((prev) => {
@@ -54,15 +66,34 @@ export function L5PlayScreen({
       <div className="flex-1 flex flex-col justify-between py-6 animate-screen-in">
         <div className="my-auto text-center flex flex-col items-center gap-3">
           <div className="text-xs font-medium text-[#F59E0B] tabular-nums">
-            কার্ড {toBnNum(cardIndex + 1)}/{toBnNum(totalCards)} · {toBnNum(playerIndex + 1)}/
-            {toBnNum(totalPlayers)} জন
+            {isEn ? 'Card' : 'কার্ড'} {fmtNum(cardIndex + 1)}/{fmtNum(totalCards)} ·{' '}
+            {fmtNum(playerIndex + 1)}/{fmtNum(totalPlayers)} {isEn ? 'players' : 'জন'}
           </div>
           <h2 className="text-3xl font-bold text-white leading-snug">
-            ফোনটা <span className="text-[#8B5CF6]">{playerName}</span>-কে দাও
+            {isEn ? (
+              <>
+                Pass the phone to <span className="text-[#8B5CF6]">{playerName}</span>
+              </>
+            ) : (
+              <>
+                ফোনটা <span className="text-[#8B5CF6]">{playerName}</span>-কে দাও
+              </>
+            )}
           </h2>
           <p className="text-sm text-slate-400 max-w-[290px] leading-relaxed">
-            সময় মাত্র <strong className="text-[#F59E0B] tabular-nums">{toBnNum(card.timerSec)}</strong>{' '}
-            সেকেন্ড! “উল্টো!” দেখলে আসল উত্তরের বিপরীতটা দেবে।
+            {isEn ? (
+              <>
+                Only{' '}
+                <strong className="text-[#F59E0B] tabular-nums">{fmtNum(card.timerSec)}</strong>{' '}
+                seconds! When you see “Flipped!”, tap the opposite answer.
+              </>
+            ) : (
+              <>
+                সময় মাত্র{' '}
+                <strong className="text-[#F59E0B] tabular-nums">{fmtNum(card.timerSec)}</strong>{' '}
+                সেকেন্ড! “উল্টো!” দেখলে আসল উত্তরের বিপরীতটা দেবে।
+              </>
+            )}
           </p>
 
           {availablePowerCard !== 'none' && (
@@ -84,8 +115,12 @@ export function L5PlayScreen({
               )}
               <span>
                 {usePower
-                  ? `${availablePowerCard === 'shield' ? 'শিল্ড' : 'রিভার্স'} এই কার্ডে চালু!`
-                  : `${availablePowerCard === 'shield' ? 'শিল্ড' : 'রিভার্স'} ব্যবহার করবে?`}
+                  ? isEn
+                    ? `${cardLabel} armed on this card!`
+                    : `${cardLabel} এই কার্ডে চালু!`
+                  : isEn
+                    ? `Use ${cardLabel}?`
+                    : `${cardLabel} ব্যবহার করবে?`}
               </span>
             </button>
           )}
@@ -96,7 +131,7 @@ export function L5PlayScreen({
           onClick={() => setStarted(true)}
           className="w-full min-h-[56px] rounded-2xl bg-[#8B5CF6] hover:bg-[#7C3AED] text-white font-semibold text-lg flex items-center justify-center gap-2 active:scale-[0.98] transition"
         >
-          <span>কার্ড দেখাও!</span>
+          <span>{isEn ? 'Show Card!' : 'কার্ড দেখাও!'}</span>
           <ArrowRight className="w-5 h-5" />
         </button>
       </div>
@@ -109,7 +144,7 @@ export function L5PlayScreen({
         <div className="flex items-center justify-between text-xs text-slate-400">
           <span className="font-semibold text-white">{playerName}</span>
           <span className="tabular-nums">
-            কার্ড {toBnNum(cardIndex + 1)}/{toBnNum(totalCards)}
+            {isEn ? 'Card' : 'কার্ড'} {fmtNum(cardIndex + 1)}/{fmtNum(totalCards)}
           </span>
         </div>
 
@@ -132,13 +167,13 @@ export function L5PlayScreen({
         {card.inverted && (
           <div className="inline-flex items-center gap-1.5 text-lg font-bold text-[#EF4444]">
             <RotateCcw className="w-5 h-5" />
-            <span>উল্টো! বিপরীত উত্তর দাও</span>
+            <span>{isEn ? 'Flipped! Pick the opposite' : 'উল্টো! বিপরীত উত্তর দাও'}</span>
           </div>
         )}
-        <h3 className="text-2xl font-bold text-white leading-snug">{card.statement}</h3>
+        <h3 className="text-2xl font-bold text-white leading-snug">{displayStatement}</h3>
         {usePower && availablePowerCard !== 'none' && (
           <div className="text-xs font-semibold text-[#F59E0B]">
-            পাওয়ার কার্ড চালু: {availablePowerCard === 'shield' ? 'শিল্ড' : 'রিভার্স'}
+            {isEn ? `Power card active: ${cardLabel}` : `পাওয়ার কার্ড চালু: ${cardLabel}`}
           </div>
         )}
       </div>
@@ -149,7 +184,7 @@ export function L5PlayScreen({
           onClick={() => submitOnce(true)}
           className="min-h-[72px] rounded-2xl bg-[#22C55E] hover:bg-[#16A34A] text-[#052E16] font-bold text-xl active:scale-[0.96] transition"
         >
-          সত্যি
+          {isEn ? 'True' : 'সত্যি'}
         </button>
 
         <button
@@ -157,7 +192,7 @@ export function L5PlayScreen({
           onClick={() => submitOnce(false)}
           className="min-h-[72px] rounded-2xl bg-[#EF4444] hover:bg-[#DC2626] text-white font-bold text-xl active:scale-[0.96] transition"
         >
-          মিথ্যা
+          {isEn ? 'False' : 'মিথ্যা'}
         </button>
       </div>
     </div>

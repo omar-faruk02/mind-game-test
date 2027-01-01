@@ -13,7 +13,7 @@ import {
   type OnlinePlayerDoc,
   type OnlineRoomDoc,
 } from '../../../services/onlineRoom';
-import { toBnNum } from '../../../utils/bangla';
+import { useLanguage } from '../../../contexts/LanguageContext';
 import { NUMBER_STORM_CONFIG } from '../config';
 import { computeFinalRankings, getAvailablePowers, pickRandomCard } from '../engine';
 import {
@@ -39,7 +39,7 @@ import {
   type NsStateDoc,
 } from '../service';
 import { nsVibrate, playNsSound } from '../sounds';
-import { POWER_META, type NsPlayer, type NsReaction, type PowerId, type SurpriseType } from '../types';
+import { getPowerMeta, type NsPlayer, type NsReaction, type PowerId, type SurpriseType } from '../types';
 import { CardFan } from '../components/CardFan';
 import { GameTable } from '../components/GameTable';
 import { NumberCard } from '../components/NumberCard';
@@ -58,6 +58,7 @@ export function NumberStormOnline({
   muted,
   onExitHome,
 }: NumberStormOnlineProps) {
+  const { lang, isEn, fmtNum } = useLanguage();
   const cfg = NUMBER_STORM_CONFIG;
   const myUid = auth.currentUser?.uid ?? '';
 
@@ -110,7 +111,7 @@ export function NumberStormOnline({
       (nextRoom) => {
         if (!nextRoom) {
           clearOnlineSession();
-          setErrorMsg('রুমটা বন্ধ হয়ে গেছে বা পাওয়া যায়নি।');
+          setErrorMsg('ROOM_CLOSED');
           setLoading(false);
           return;
         }
@@ -122,7 +123,7 @@ export function NumberStormOnline({
         setLoading(false);
       },
       () => {
-        setErrorMsg('রুমের সাথে কানেক্ট করা যায়নি।');
+        setErrorMsg('CONNECT_FAIL');
         setLoading(false);
       }
     );
@@ -347,7 +348,7 @@ export function NumberStormOnline({
           const p = players.find((x) => x.uid === uid);
           return {
             id: uid,
-            name: p?.name ?? 'প্লেয়ার',
+            name: p?.name ?? (isEn ? 'Player' : 'প্লেয়ার'),
             avatarColor: cfg.avatarColors[idx % cfg.avatarColors.length],
             dan: nsState?.scores?.[uid] ?? 0,
             prediction: nsState?.predictions?.[uid] ?? null,
@@ -356,28 +357,40 @@ export function NumberStormOnline({
             isMe: uid === myUid,
           };
         }),
-    [cfg.avatarColors, myUid, nsState, players, room?.hostUid]
+    [cfg.avatarColors, isEn, myUid, nsState, players, room?.hostUid]
   );
 
   if (loading) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-3 text-slate-300">
         <Loader2 className="w-7 h-7 animate-spin text-[#8B5CF6]" />
-        <p className="text-sm">নাম্বার ঝড় রুমে কানেক্ট হচ্ছে...</p>
+        <p className="text-sm">
+          {isEn ? 'Connecting to Number Storm room...' : 'নাম্বার ঝড় রুমে কানেক্ট হচ্ছে...'}
+        </p>
       </div>
     );
   }
 
   if (errorMsg || !room || !nsState) {
+    const localizedError =
+      errorMsg === 'ROOM_CLOSED'
+        ? isEn
+          ? 'This room was closed or not found.'
+          : 'রুমটা বন্ধ হয়ে গেছে বা পাওয়া যায়নি।'
+        : errorMsg === 'CONNECT_FAIL'
+          ? isEn
+            ? 'Could not connect to the room.'
+            : 'রুমের সাথে কানেক্ট করা যায়নি।'
+          : errorMsg || (isEn ? 'Could not load room.' : 'রুম লোড করা যায়নি।');
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-2">
-        <p className="text-base text-[#FCA5A5]">{errorMsg || 'রুম লোড করা যায়নি।'}</p>
+        <p className="text-base text-[#FCA5A5]">{localizedError}</p>
         <button
           type="button"
           onClick={handleLeave}
           className="min-h-[50px] px-6 rounded-2xl bg-[#8B5CF6] text-white font-semibold"
         >
-          হোমে ফিরে যাও
+          {isEn ? 'Back to Home' : 'হোমে ফিরে যাও'}
         </button>
       </div>
     );
@@ -410,7 +423,9 @@ export function NumberStormOnline({
             </div>
           ))}
         </div>
-        <h2 className="text-2xl font-extrabold text-white">কার্ড বাঁটা হচ্ছে...</h2>
+        <h2 className="text-2xl font-extrabold text-white">
+          {isEn ? 'Dealing cards...' : 'কার্ড বাঁটা হচ্ছে...'}
+        </h2>
         <div className="w-full max-w-[240px]">
           <ServerTimerBar
             endsAtMs={endsAtMs}
@@ -462,7 +477,13 @@ export function NumberStormOnline({
         onContinue={() =>
           isHost && hostStartRoundPlay(roomCode, nsState.roundNumber, serverOffsetMs)
         }
-        waitingLabel={!isHost ? 'হোস্ট রাউন্ড শুরু করার অপেক্ষায়...' : undefined}
+        waitingLabel={
+          !isHost
+            ? isEn
+              ? 'Waiting for host to start the round...'
+              : 'হোস্ট রাউন্ড শুরু করার অপেক্ষায়...'
+            : undefined
+        }
       />
     );
   }
@@ -471,7 +492,7 @@ export function NumberStormOnline({
   if (nsState.phase === 'pass') {
     const myIdx = nsState.playerOrder.indexOf(myUid);
     const nextUid = nsState.playerOrder[(myIdx + 1) % nsState.playerOrder.length];
-    const nextName = players.find((p) => p.uid === nextUid)?.name ?? 'বন্ধু';
+    const nextName = players.find((p) => p.uid === nextUid)?.name ?? (isEn ? 'Friend' : 'বন্ধু');
 
     return (
       <div className="flex-1 flex flex-col justify-between gap-3 animate-screen-in pb-3">
@@ -489,10 +510,22 @@ export function NumberStormOnline({
         )}
         <div className="text-center">
           <h3 className="text-xl font-bold text-white">
-            {toBnNum(cfg.passCardCount)}টা কার্ড <span className="text-[#F59E0B]">{nextName}</span>-কে দাও
+            {isEn ? (
+              <>
+                Pass {fmtNum(cfg.passCardCount)} cards to{' '}
+                <span className="text-[#F59E0B]">{nextName}</span>
+              </>
+            ) : (
+              <>
+                {fmtNum(cfg.passCardCount)}টা কার্ড{' '}
+                <span className="text-[#F59E0B]">{nextName}</span>-কে দাও
+              </>
+            )}
           </h3>
           <p className="text-xs text-slate-400 mt-1 tabular-nums">
-            লক হয়েছে: {toBnNum(nsState.lockedUids?.length ?? 0)}/{toBnNum(nsState.playerOrder.length)} জন
+            {isEn
+              ? `Locked: ${fmtNum(nsState.lockedUids?.length ?? 0)}/${fmtNum(nsState.playerOrder.length)} players`
+              : `লক হয়েছে: ${fmtNum(nsState.lockedUids?.length ?? 0)}/${fmtNum(nsState.playerOrder.length)} জন`}
           </p>
         </div>
 
@@ -515,7 +548,11 @@ export function NumberStormOnline({
         {isLocked ? (
           <div className="min-h-[54px] rounded-2xl bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#86EFAC] font-semibold text-sm flex items-center justify-center gap-2">
             <Check className="w-4 h-4" />
-            <span>কার্ড পাঠানো হয়েছে — বাকিদের অপেক্ষায়!</span>
+            <span>
+              {isEn
+                ? 'Cards sent — waiting for everyone else!'
+                : 'কার্ড পাঠানো হয়েছে — বাকিদের অপেক্ষায়!'}
+            </span>
           </div>
         ) : (
           <button
@@ -525,7 +562,7 @@ export function NumberStormOnline({
             className="w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] disabled:bg-[#1F2937] disabled:text-slate-500 text-white font-semibold flex items-center justify-center gap-2"
           >
             <Lock className="w-5 h-5" />
-            <span>কার্ড পাস করো</span>
+            <span>{isEn ? 'Pass Cards' : 'কার্ড পাস করো'}</span>
           </button>
         )}
       </div>
@@ -552,9 +589,9 @@ export function NumberStormOnline({
         {received.length > 0 && seenReceivedRound !== nsState.gameRound && (
           <div className="bg-[#22C55E]/10 border border-[#22C55E]/35 rounded-2xl p-3 flex items-center justify-between gap-2">
             <div className="text-xs text-[#86EFAC]">
-              নতুন কার্ড পেয়েছো:{' '}
+              {isEn ? 'New cards received: ' : 'নতুন কার্ড পেয়েছো: '}
               <strong className="text-white tabular-nums">
-                {received.map((c) => toBnNum(c)).join(', ')}
+                {received.map((c) => fmtNum(c)).join(', ')}
               </strong>
             </div>
             <button
@@ -562,19 +599,25 @@ export function NumberStormOnline({
               onClick={() => setSeenReceivedRound(nsState.gameRound)}
               className="text-xs text-[#22C55E] font-bold px-2"
             >
-              ঠিক আছে
+              {isEn ? 'OK' : 'ঠিক আছে'}
             </button>
           </div>
         )}
         <div>
-          <h3 className="text-xl font-bold text-white">{toBnNum(cfg.powerPickCount)}টা পাওয়ার বাছো</h3>
+          <h3 className="text-xl font-bold text-white">
+            {isEn
+              ? `Pick ${fmtNum(cfg.powerPickCount)} powers`
+              : `${fmtNum(cfg.powerPickCount)}টা পাওয়ার বাছো`}
+          </h3>
           <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
-            লক: {toBnNum(nsState.lockedUids?.length ?? 0)}/{toBnNum(nsState.playerOrder.length)} জন
+            {isEn
+              ? `Locked: ${fmtNum(nsState.lockedUids?.length ?? 0)}/${fmtNum(nsState.playerOrder.length)}`
+              : `লক: ${fmtNum(nsState.lockedUids?.length ?? 0)}/${fmtNum(nsState.playerOrder.length)} জন`}
           </p>
         </div>
         <div className="flex flex-col gap-2.5">
           {availPowers.map((pid) => {
-            const meta = POWER_META[pid];
+            const meta = getPowerMeta(pid, lang);
             const active = powerPickDraft.includes(pid);
             return (
               <button
@@ -612,7 +655,9 @@ export function NumberStormOnline({
 
         {isLocked ? (
           <div className="mt-auto min-h-[54px] rounded-2xl bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#86EFAC] font-semibold text-sm flex items-center justify-center">
-            পাওয়ার লক হয়েছে — বাকিদের অপেক্ষায়!
+            {isEn
+              ? 'Powers locked — waiting for everyone else!'
+              : 'পাওয়ার লক হয়েছে — বাকিদের অপেক্ষায়!'}
           </div>
         ) : (
           <button
@@ -621,7 +666,7 @@ export function NumberStormOnline({
             onClick={() => submitPowers(powerPickDraft)}
             className="mt-auto w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] disabled:bg-[#1F2937] disabled:text-slate-500 text-white font-semibold"
           >
-            লক করো ({toBnNum(powerPickDraft.length)}/{toBnNum(cfg.powerPickCount)})
+            {isEn ? 'Lock In' : 'লক করো'} ({fmtNum(powerPickDraft.length)}/{fmtNum(cfg.powerPickCount)})
           </button>
         )}
       </div>
@@ -645,9 +690,13 @@ export function NumberStormOnline({
           />
         )}
         <div className="text-center">
-          <h3 className="text-xl font-bold text-white">কয়টা দান জিতবে?</h3>
+          <h3 className="text-xl font-bold text-white">
+            {isEn ? 'How many tricks will you win?' : 'কয়টা দান জিতবে?'}
+          </h3>
           <p className="text-xs text-slate-400 mt-0.5">
-            সঠিক হলে +{toBnNum(cfg.predictionBonus)} দান বোনাস · লক: {toBnNum(nsState.lockedUids?.length ?? 0)}/{toBnNum(nsState.playerOrder.length)}
+            {isEn
+              ? `+${fmtNum(cfg.predictionBonus)} bonus if exact · Locked: ${fmtNum(nsState.lockedUids?.length ?? 0)}/${fmtNum(nsState.playerOrder.length)}`
+              : `সঠিক হলে +${fmtNum(cfg.predictionBonus)} দান বোনাস · লক: ${fmtNum(nsState.lockedUids?.length ?? 0)}/${fmtNum(nsState.playerOrder.length)}`}
           </p>
         </div>
         <div className="flex flex-wrap justify-center gap-1.5">
@@ -671,13 +720,13 @@ export function NumberStormOnline({
                   : 'bg-[#1F2937] text-slate-200 border-white/[0.08]'
               }`}
             >
-              {toBnNum(n)}
+              {fmtNum(n)}
             </button>
           ))}
         </div>
         {isLocked ? (
           <div className="mt-auto min-h-[54px] rounded-2xl bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#86EFAC] font-semibold text-sm flex items-center justify-center">
-            প্রেডিকশন লক হয়েছে!
+            {isEn ? 'Prediction locked!' : 'প্রেডিকশন লক হয়েছে!'}
           </div>
         ) : (
           <button
@@ -686,7 +735,7 @@ export function NumberStormOnline({
             onClick={() => predictionDraft !== null && submitPredict(predictionDraft)}
             className="mt-auto w-full min-h-[54px] rounded-2xl bg-[#8B5CF6] disabled:bg-[#1F2937] disabled:text-slate-500 text-white font-semibold"
           >
-            লক করো
+            {isEn ? 'Lock In' : 'লক করো'}
           </button>
         )}
       </div>
@@ -719,14 +768,18 @@ export function NumberStormOnline({
           >
             <span>
               {nsState.roundNumber >= cfg.totalRounds
-                ? 'ফাইনাল রেজাল্ট দেখো'
-                : `রাউন্ড ${toBnNum(nsState.roundNumber + 1)}-এ যাও`}
+                ? isEn
+                  ? 'See Final Results'
+                  : 'ফাইনাল রেজাল্ট দেখো'
+                : isEn
+                  ? `Go to Round ${fmtNum(nsState.roundNumber + 1)}`
+                  : `রাউন্ড ${fmtNum(nsState.roundNumber + 1)}-এ যাও`}
             </span>
             <ArrowRight className="w-5 h-5" />
           </button>
         ) : (
           <div className="mt-auto w-full min-h-[50px] rounded-2xl bg-[#1F2937] text-slate-300 text-sm flex items-center justify-center">
-            হোস্ট পরের রাউন্ড শুরু করবে...
+            {isEn ? 'Host will start the next round...' : 'হোস্ট পরের রাউন্ড শুরু করবে...'}
           </div>
         )}
       </div>
@@ -766,19 +819,27 @@ export function NumberStormOnline({
         onSelectSpyTarget={triggerSpy}
         centerNote={
           spyChoosingTarget
-            ? 'উপর থেকে যেকোনো একজনের অ্যাভাটারে ট্যাপ করো!'
+            ? isEn
+              ? 'Tap any rival avatar above to spy!'
+              : 'উপর থেকে যেকোনো একজনের অ্যাভাটারে ট্যাপ করো!'
             : spyRevealHere
-              ? `গুপ্তচর রিপোর্ট: ${spyRevealHere.targetName}-এর হাতে আছে ${toBnNum(spyRevealHere.card)}!`
+              ? isEn
+                ? `Spy report: ${spyRevealHere.targetName} holds ${fmtNum(spyRevealHere.card)}!`
+                : `গুপ্তচর রিপোর্ট: ${spyRevealHere.targetName}-এর হাতে আছে ${fmtNum(spyRevealHere.card)}!`
               : isLocked
-                ? `লক হয়েছে (${toBnNum(nsState.lockedUids?.length ?? 0)}/${toBnNum(nsState.playerOrder.length)})`
-                : 'ট্যাপে তোলো, আবার ট্যাপ বা সোয়াইপ-আপে ফেলো'
+                ? isEn
+                  ? `Locked (${fmtNum(nsState.lockedUids?.length ?? 0)}/${fmtNum(nsState.playerOrder.length)})`
+                  : `লক হয়েছে (${fmtNum(nsState.lockedUids?.length ?? 0)}/${fmtNum(nsState.playerOrder.length)})`
+                : isEn
+                  ? 'Tap to lift, tap again or swipe up to play'
+                  : 'ট্যাপে তোলো, আবার ট্যাপ বা সোয়াইপ-আপে ফেলো'
         }
       />
 
       {!isLocked && remainingPowers.length > 0 && (
         <div className="flex items-center gap-2">
           {remainingPowers.map((pid) => {
-            const meta = POWER_META[pid];
+            const meta = getPowerMeta(pid, lang);
             const active = roundPowerDraft === pid || (pid === 'spy' && spyChoosingTarget);
             return (
               <button
@@ -836,7 +897,11 @@ export function NumberStormOnline({
       {isLocked ? (
         <div className="min-h-[48px] rounded-2xl bg-[#22C55E]/15 border border-[#22C55E]/40 text-[#86EFAC] font-semibold text-sm flex items-center justify-center gap-2">
           <Check className="w-4 h-4" />
-          <span>কার্ড লক হয়েছে — সবাই ফ্লিপ হওয়ার অপেক্ষায়!</span>
+          <span>
+            {isEn
+              ? 'Card locked — waiting for everyone to flip!'
+              : 'কার্ড লক হয়েছে — সবাই ফ্লিপ হওয়ার অপেক্ষায়!'}
+          </span>
         </div>
       ) : (
         <button
@@ -847,9 +912,15 @@ export function NumberStormOnline({
         >
           {selectedPlayCard !== null
             ? currentSurprise === 'blind'
-              ? 'অন্ধ কার্ডটা ফেলো!'
-              : `কার্ড ${toBnNum(selectedPlayCard)} ফেলো`
-            : 'একটা কার্ড বেছে নাও'}
+              ? isEn
+                ? 'Drop Blind Card!'
+                : 'অন্ধ কার্ডটা ফেলো!'
+              : isEn
+                ? `Play Card ${fmtNum(selectedPlayCard)}`
+                : `কার্ড ${fmtNum(selectedPlayCard)} ফেলো`
+            : isEn
+              ? 'Pick a card'
+              : 'একটা কার্ড বেছে নাও'}
         </button>
       )}
 

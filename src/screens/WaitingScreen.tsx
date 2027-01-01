@@ -1,5 +1,5 @@
 import { CheckCircle2, ArrowRight } from 'lucide-react';
-import { toBnNum } from '../utils/bangla';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface WaitingScreenProps {
   title: string;
@@ -18,6 +18,8 @@ export function WaitingScreen({
   actionLabel,
   onAction,
 }: WaitingScreenProps) {
+  const { isEn, fmtNum } = useLanguage();
+
   return (
     <div className="flex-1 flex flex-col justify-between py-6 animate-screen-in">
       <div className="my-auto flex flex-col items-center text-center gap-4">
@@ -28,11 +30,19 @@ export function WaitingScreen({
         <p className="text-base text-slate-300 max-w-[300px] leading-relaxed">{subtitle}</p>
 
         <div className="mt-2 text-sm text-slate-400 flex items-center gap-2 tabular-nums">
-          <span>জমা হয়েছে: {toBnNum(submittedCount)} টি</span>
+          <span>
+            {isEn
+              ? `Submitted: ${fmtNum(submittedCount)}`
+              : `জমা হয়েছে: ${fmtNum(submittedCount)} টি`}
+          </span>
           {skippedCount > 0 && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="text-[#F59E0B]">বাদ: {toBnNum(skippedCount)} টি</span>
+              <span className="text-[#F59E0B]">
+                {isEn
+                  ? `Skipped: ${fmtNum(skippedCount)}`
+                  : `বাদ: ${fmtNum(skippedCount)} টি`}
+              </span>
             </>
           )}
         </div>
